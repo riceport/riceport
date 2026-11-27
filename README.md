@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/riceport-mark-white.svg">
-    <img src="assets/riceport-mark-black.svg" alt="Riceport" width="160">
-  </picture>
+  <img src="assets/riceport-tile.svg" alt="Riceport" width="140">
 </p>
 
 <h1 align="center">Riceport</h1>
@@ -10,10 +7,10 @@
 <p align="center"><b>Linux rices, faithfully ported to Windows 10 and 11.</b></p>
 
 <p align="center">
-  <img src="https://img.shields.io/github/stars/riceport/riceport?style=flat-square&logo=github&label=stars&color=3a3d45&labelColor=1f2126" alt="Stars">
-  <img src="https://img.shields.io/github/last-commit/riceport/quickshell?style=flat-square&label=quickshell&color=3a3d45&labelColor=1f2126" alt="Last commit to quickshell">
-  <img src="https://img.shields.io/github/last-commit/riceport/dots?style=flat-square&label=dots&color=3a3d45&labelColor=1f2126" alt="Last commit to dots">
-  <img src="https://img.shields.io/badge/license-GPL--3.0-3a3d45?style=flat-square&labelColor=1f2126" alt="GPL-3.0">
+  <img src="https://img.shields.io/github/stars/riceport/riceport?style=flat-square&logo=github&label=stars&color=F2BCD8&labelColor=5635B5" alt="Stars">
+  <img src="https://img.shields.io/github/last-commit/riceport/quickshell?style=flat-square&label=quickshell&color=F2BCD8&labelColor=5635B5" alt="Last commit to quickshell">
+  <img src="https://img.shields.io/github/last-commit/riceport/dots?style=flat-square&label=dots&color=F2BCD8&labelColor=5635B5" alt="Last commit to dots">
+  <img src="https://img.shields.io/badge/license-GPL--3.0-F2BCD8?style=flat-square&labelColor=5635B5" alt="GPL-3.0">
 </p>
 
 ---
