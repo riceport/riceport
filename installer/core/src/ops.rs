@@ -713,6 +713,156 @@ fn record_pre_install(ctx: &mut Ctx) -> PreInstall {
 	pre
 }
 
+fn legacy_manifest(paths: &Paths) -> Option<Manifest> {
+	Manifest::load(&paths.legacy_install.join(crate::MANIFEST)).ok().flatten()
+}
+
+fn copy_into(ctx: &mut Ctx, from: &Path, to: &Path) {
+	if !from.exists() {
+		return;
+	}
+	let result = if from.is_dir() {
+		fsops::copy_dir(from, to).map(|_| ())
+	} else {
+		to.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|_| std::fs::copy(from, to).map(|_| ()))
+	};
+	match result {
+		Ok(()) => ctx.info(format!("   copied {} to {}", from.display(), to.display())),
+		Err(e) => ctx.warn("migrate", io_msg("migrate_copy_failed", from.display(), e)),
+	}
+}
+
+fn copy_legacy_settings(ctx: &mut Ctx, p: &Paths) {
+	let old = &p.legacy_settings;
+	let active = style::read_legacy(&old.join("config.json")).unwrap_or_else(|| style::DEFAULT.to_string());
+	for rice in style::STYLES {
+		let source = if rice == active { old.join("config.json") } else { old.join(format!("config.{rice}.json")) };
+		let folder = p.rices.join(style::rice_folder(rice));
+		copy_into(ctx, &source, &folder.join("config.json"));
+		copy_into(ctx, &old.join("presets"), &folder.join("presets"));
+		copy_into(ctx, &old.join("shared_presets.json"), &folder.join("shared_presets.json"));
+	}
+	let global = serde_json::json!({ "activeRice": active, "options": {} });
+	if let Err(e) = std::fs::write(p.global_config(), format!("{global:#}\n")) {
+		ctx.warn("migrate", io_msg("migrate_copy_failed", p.global_config().display(), e));
+	}
+	copy_into(ctx, &old.join("actions"), &p.user_dir().join("actions"));
+	copy_into(ctx, &old.join("ai").join("prompts"), &p.user_dir().join("ai-prompts"));
+	copy_into(ctx, &old.join("keybinds.json"), &p.user_dir().join("keybinds.json"));
+	copy_into(ctx, &old.join("layerrules.json"), &p.user_dir().join("layerrules.json"));
+	copy_into(ctx, &p.legacy_quickshell.join("State"), &p.state_dir());
+	copy_into(ctx, &old.join("lock-password"), &p.state_dir().join("lock-password"));
+}
+
+fn inherit_legacy_items(p: &Paths, old: &Manifest, m: &mut Manifest) {
+	if m.pre_install.is_none() {
+		if let Some(mut pre) = old.pre_install.clone() {
+			let old_restore = p.legacy_install.join("restore");
+			if old_restore.exists() && fsops::copy_dir(&old_restore, &p.restore_dir()).is_ok() {
+				let from = old_restore.display().to_string();
+				let to = p.restore_dir().display().to_string();
+				if let Some(w) = pre.wallpaper.as_mut() {
+					for monitor in &mut w.monitors {
+						if let Some(b) = monitor.backup.as_mut() {
+							if b.starts_with(&from) {
+								*b = format!("{to}{}", &b[from.len()..]);
+							}
+						}
+					}
+				}
+			}
+			m.pre_install = Some(pre);
+		}
+	}
+	for font in &old.items.fonts {
+		if !m.items.fonts.iter().any(|f| f.registry_name == font.registry_name) {
+			m.items.fonts.push(font.clone());
+		}
+	}
+	for package in &old.items.winget {
+		if !m.items.winget.iter().any(|w| w.id == package.id) {
+			m.items.winget.push(package.clone());
+		}
+	}
+	for profile in &old.items.profiles {
+		if !m.items.profiles.iter().any(|e| e.path == profile.path) {
+			m.items.profiles.push(profile.clone());
+		}
+	}
+	if m.items.exec_policy.is_none() {
+		m.items.exec_policy = old.items.exec_policy.clone();
+	}
+}
+
+fn remove_legacy_integration(ctx: &mut Ctx, old: &Manifest) {
+	if let Some(task) = &old.items.startup_task {
+		match win::delete_task(&task.name) {
+			Ok(_) => ctx.info(format!("   removed the scheduled task {}", task.name)),
+			Err(e) => ctx.warn("migrate", Msg::new("migrate_task_failed", format!("Couldn't remove the scheduled task {}: {e}", task.name)).with("error", e)),
+		}
+	}
+	if let Some(r) = &old.items.run_value {
+		let res = match &r.previous {
+			Some(prev) => win::set_string(win::RUN_KEY, &r.name, prev),
+			None => win::delete_value(win::RUN_KEY, &r.name).map(|_| {
+				let _ = win::delete_value(win::APPROVED_RUN_KEY, &r.name);
+			}),
+		};
+		if let Err(e) = res {
+			ctx.warn("migrate", io_msg("migrate_run_failed", &r.name, e));
+		}
+	}
+	for shortcut in &old.items.shortcuts {
+		let _ = std::fs::remove_file(shortcut);
+	}
+	if let Some(key) = &old.items.uninstall_key {
+		let rel = key.strip_prefix("HKCU\\").unwrap_or(key).to_string();
+		let _ = win::delete_tree(&rel);
+	}
+}
+
+/// Replaces an Illogical Windows install: its shell is closed, its settings are copied into
+/// Riceport's folders (unless Riceport already has its own), its autostart, shortcuts and
+/// Apps entry are removed, Riceport takes over its record of how Windows looked before, and
+/// its folders are moved into Riceport\backups\illogical-windows instead of being deleted.
+fn migrate_legacy(ctx: &mut Ctx, m: &mut Manifest) {
+	let Some(old) = legacy_manifest(&ctx.paths) else {
+		return;
+	};
+	ctx.begin("migrate");
+	let p = ctx.paths.clone();
+	for proc in win::find_processes(&["qsw.exe", "qs.exe"]) {
+		if win::path_in(&proc.path, &p.legacy_install) {
+			ctx.info(format!("   stopping Illogical Windows (pid {})", proc.pid));
+			win::terminate(proc.pid);
+			let _ = win::wait_exit(proc.pid, Duration::from_secs(10));
+		}
+	}
+	win::show_taskbars();
+	if !p.rices.exists() && !p.global_config().exists() {
+		copy_legacy_settings(ctx, &p);
+	}
+	inherit_legacy_items(&p, &old, m);
+	remove_legacy_integration(ctx, &old);
+	let backup = p.root.join("backups").join("illogical-windows");
+	for (src, name) in [(&p.legacy_install, "ii-windows"), (&p.legacy_quickshell, "quickshell"), (&p.legacy_settings, "illogical-impulse")] {
+		if !src.exists() {
+			continue;
+		}
+		let dest = backup.join(name);
+		let moved = std::fs::create_dir_all(&backup).and_then(|_| fsops::rename_retry(src, &dest));
+		match moved {
+			Ok(()) => ctx.info(format!("   moved {} to {}", src.display(), dest.display())),
+			Err(e) => ctx.warn("migrate", io_msg("migrate_move_failed", src.display(), e)),
+		}
+	}
+	ctx.done_with(
+		"migrate",
+		Msg::new("migrated", format!("Illogical Windows was replaced; its files are in {}", backup.display()))
+			.with("path", backup.display().to_string()),
+	);
+}
+
 fn install_files(ctx: &mut Ctx, pkg: &PackageInfo) -> R<Swap> {
 	ctx.begin("files");
 	let staging = ctx.paths.staging();
@@ -2013,7 +2163,10 @@ pub fn install(ctx: &mut Ctx, source: &Source, run: &RunOptions) -> bool {
 
 	let mut plan = source_steps(source);
 	plan.push("stop");
-	if existing.as_ref().is_none_or(|m| m.pre_install.is_none()) {
+	if fresh && legacy_manifest(&ctx.paths).is_some() {
+		plan.push("migrate");
+	}
+	if existing.as_ref().is_none_or(|m| m.pre_install.is_none()) && (!fresh || legacy_manifest(&ctx.paths).is_none_or(|l| l.pre_install.is_none())) {
 		plan.push("record");
 	}
 	plan.extend(["files", "config"]);
@@ -2030,6 +2183,9 @@ pub fn install(ctx: &mut Ctx, source: &Source, run: &RunOptions) -> bool {
 		let pkg = obtain_package(ctx, source)?;
 		stop_ii(ctx, existing.as_ref());
 		let mut m = existing.clone().unwrap_or_else(|| Manifest::new(&ctx.paths.install_dir));
+		if fresh {
+			migrate_legacy(ctx, &mut m);
+		}
 		if m.pre_install.is_none() {
 			m.pre_install = Some(record_pre_install(ctx));
 		}

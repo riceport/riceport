@@ -103,6 +103,13 @@ pub fn read(root: &Path) -> Option<String> {
 	is_known(style).then(|| style.to_string())
 }
 
+/// The visual style named in an Illogical Windows config.json, if it is one Riceport has.
+pub fn read_legacy(config: &Path) -> Option<String> {
+	let root = read_json(config).ok()??;
+	let style = root.get("appearance")?.get("visualStyle")?.as_str()?;
+	is_known(style).then(|| style.to_string())
+}
+
 /// The tiling layout shared by every environment, from global.json.
 pub fn read_layout(root: &Path) -> Option<String> {
 	let global = read_json(&root.join(GLOBAL_FILE)).ok()??;
