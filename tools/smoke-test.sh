@@ -35,7 +35,7 @@ rm -rf "$STAGE"
 mkdir -p "$STAGE"
 cp "$IIW/tools/smoke/smoke.ps1" "$IIW/tools/smoke/fonttest.qml" "$IIW/tools/smoke/inherit.qml" "$STAGE/"
 python3 "$IIW/tools/qml-compile-check.py" "${II_SRC:-$IIW/ii}" > "$STAGE/compilecheck.qml"
-SETUP="$IIW/installer/target/x86_64-pc-windows-msvc/release/ii-windows-setup.exe"
+SETUP="$IIW/installer/target/x86_64-pc-windows-msvc/release/riceport-setup.exe"
 [ -f "$SETUP" ] && cp "$SETUP" "$STAGE/"
 
 IIW_VM="$VM" "$IIW/tools/vm.sh" push ii-windows >/dev/null

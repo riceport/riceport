@@ -10,7 +10,7 @@ for repo in quickshell ii; do
 done
 
 {
-	echo "quickshell https://github.com/nunreasonable/quickshell $(git -C "$IIW/quickshell" rev-parse HEAD)"
-	echo "ii https://github.com/nunreasonable/dots-hyprland $(git -C "$IIW/ii" rev-parse HEAD)"
+	echo "quickshell https://github.com/riceport/quickshell $(git -C "$IIW/quickshell" rev-parse HEAD)"
+	echo "ii https://github.com/riceport/dots $(git -C "$IIW/ii" rev-parse HEAD)"
 } > "$IIW/sources.lock"
 cat "$IIW/sources.lock"

@@ -1,10 +1,11 @@
 param([string]$Root = 'C:\ii-windows\smoketest')
 
 $ErrorActionPreference = 'Continue'
-$inst = Join-Path $env:LOCALAPPDATA 'ii-windows'
+$riceport = Join-Path $env:LOCALAPPDATA 'Riceport'
+$inst = Join-Path $riceport 'app'
 $dev = Join-Path $env:IIW_ROOT 'ii-windows'
-$configDir = Join-Path $env:LOCALAPPDATA 'quickshell\ii'
-$runRoot = Join-Path $env:LOCALAPPDATA 'quickshell\run\by-id'
+$configDir = Join-Path $riceport 'shell'
+$runRoot = Join-Path $riceport 'logs\by-id'
 $results = New-Object Collections.Generic.List[string]
 $script:fails = 0
 $errorPattern = 'TypeError|ReferenceError|is not defined|Cannot read property|Failed to create FreeType'
@@ -17,7 +18,7 @@ function Check([string]$name, [bool]$ok, [string]$detail = '') {
 function Note([string]$name, [string]$detail) { $results.Add("INFO  $name  $detail") }
 
 function IpcT {
-    $p = Start-Process (Join-Path $inst 'qs.exe') -ArgumentList (@('-c', 'ii', 'ipc', 'call') + $args) -WindowStyle Hidden -PassThru
+    $p = Start-Process (Join-Path $inst 'qs.exe') -ArgumentList (@('-c', 'shell', 'ipc', 'call') + $args) -WindowStyle Hidden -PassThru
     if (-not $p.WaitForExit(5000)) { try { $p.Kill() } catch {} }
 }
 
@@ -27,7 +28,7 @@ function PressEscape { [SmokeKeys]::keybd_event(0x1B, 0, 0, [UIntPtr]::Zero); St
 function ShellLog {
     Get-ChildItem $runRoot -Directory -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | ForEach-Object {
         $log = Join-Path $_.FullName 'log.log'
-        if ((Test-Path $log) -and ((Get-Content $log -TotalCount 1) -match 'quickshell/ii/shell\.qml')) { return $log }
+        if ((Test-Path $log) -and ((Get-Content $log -TotalCount 1) -match 'Riceport/shell/shell\.qml')) { return $log }
     } | Select-Object -First 1
 }
 function LogErrors([string]$log) { if (-not $log) { return @() }; @(Get-Content $log | Select-String -Pattern $errorPattern | ForEach-Object { $_.Line }) }
@@ -38,7 +39,7 @@ function NewestLogOf([datetime]$since) {
 function GuiSwitches { (Get-CimInstance Win32_PerfRawData_PerfProc_Thread -Filter "Name='qsw/0'" -ErrorAction SilentlyContinue | Select-Object -First 1).ContextSwitchesPersec }
 function ShellProcess { Get-Process qsw -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $inst 'qsw.exe') } | Sort-Object StartTime | Select-Object -First 1 }
 function StartShell {
-    $p = Start-Process -PassThru -FilePath (Join-Path $inst 'qsw.exe') -ArgumentList '-n', '-c', 'ii' -WorkingDirectory $inst
+    $p = Start-Process -PassThru -FilePath (Join-Path $inst 'qsw.exe') -ArgumentList '-n', '-c', 'shell' -WorkingDirectory $inst
     Start-Sleep 25
     $p
 }
@@ -58,11 +59,10 @@ function RunHarness([string]$qml, [hashtable]$envs, [int]$seconds) {
     $p
 }
 
-Get-Process qsw, qs, ii-windows-setup, PING -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process qsw, qs, riceport-setup, PING -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep 2
-robocopy $dev $inst /E /XD config /XF ii-windows-setup.exe install-manifest.json VERSION /NFL /NDL /NJH /NJS /NP | Out-Null
-robocopy (Join-Path $dev 'config\ii') (Join-Path $inst 'config\ii') /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
-robocopy (Join-Path $inst 'config\ii') $configDir /MIR /XF config.json /NFL /NDL /NJH /NJS /NP | Out-Null
+robocopy $dev $inst /E /XD config /XF riceport-setup.exe install-manifest.json VERSION /NFL /NDL /NJH /NJS /NP | Out-Null
+robocopy (Join-Path $dev 'config\ii') $configDir /MIR /XF config.json /NFL /NDL /NJH /NJS /NP | Out-Null
 $rev = Select-String -LiteralPath (Join-Path $inst 'qsw.exe') -Pattern 'revision [0-9a-f]{7}' -List | Select-Object -First 1
 Note 'build' ($(if ($rev) { $rev.Matches[0].Value } else { 'unknown revision' }) + ', ' + [Environment]::OSVersion.VersionString)
 
@@ -107,7 +107,7 @@ foreach ($panel in $panels) {
     IpcT $panel[0] $panel[1]; Start-Sleep 2
     IpcT $panel[2] $panel[3]; Start-Sleep 1
 }
-$shotDir = Join-Path $env:TEMP 'quickshell\media\screenshot'
+$shotDir = Join-Path $riceport 'cache\temp\media\screenshot'
 IpcT region screenshot; Start-Sleep 4
 $shot = Get-ChildItem $shotDir -Filter 'image-*' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt $shell.StartTime -and $_.Name -notlike '*.tmp-*' } | Select-Object -First 1
 Check 'region screenshot captured (async)' ($null -ne $shot)
@@ -147,24 +147,24 @@ Copy-Item -Force (Join-Path $inst 'fonts\SpaceGrotesk-Regular.otf') (Join-Path $
 $h = RunHarness (Join-Path $Root 'inherit.qml') @{ IIW_INHERIT_CMD = '["ping","-n","30","127.0.0.1"]' } 7
 Stop-Process -Id $h.Id -Force -ErrorAction SilentlyContinue; Start-Sleep 2
 $err = TryRename $fonts
-Check 'children of ii do not keep its files open' ($err -eq '') $err
+Check 'children of Riceport do not keep its files open' ($err -eq '') $err
 Get-Process PING -ErrorAction SilentlyContinue | Stop-Process -Force
 
-$setup = Join-Path $Root 'ii-windows-setup.exe'
+$setup = Join-Path $Root 'riceport-setup.exe'
 if (Test-Path $setup) {
     $cmd = ConvertTo-Json -Compress @($setup, '--update', '--no-self-update')
     $h = RunHarness (Join-Path $Root 'inherit.qml') @{ IIW_INHERIT_CMD = $cmd } 9
     Stop-Process -Id $h.Id -Force -ErrorAction SilentlyContinue; Start-Sleep 2
     $err = TryRename $fonts
-    $open = @(Get-Process ii-windows-setup -ErrorAction SilentlyContinue).Count
-    Check 'setup opened for an update holds nothing of ii' (($err -eq '') -and ($open -gt 0)) $(if ($open -eq 0) { 'setup not running' } else { $err })
-    Get-Process ii-windows-setup -ErrorAction SilentlyContinue | Stop-Process -Force
+    $open = @(Get-Process riceport-setup -ErrorAction SilentlyContinue).Count
+    Check 'setup opened for an update holds nothing of Riceport' (($err -eq '') -and ($open -gt 0)) $(if ($open -eq 0) { 'setup not running' } else { $err })
+    Get-Process riceport-setup -ErrorAction SilentlyContinue | Stop-Process -Force
 }
 
 $shell = ShellProcess
 if ($shell) { Stop-Process -Id $shell.Id -Force; Start-Sleep 2 }
 $err = TryRename (Join-Path $inst 'fonts')
-Check 'install folder is free once ii stops' ($err -eq '') $err
+Check 'install folder is free once Riceport stops' ($err -eq '') $err
 $shell = StartShell
 Check 'shell restarts' (-not $shell.HasExited)
 
@@ -196,7 +196,7 @@ $clip = Join-Path $env:TEMP 'iiw-smoke-clip.ps1'
 $before = Get-Date
 Start-Process powershell.exe -ArgumentList '-NoProfile', '-STA', '-WindowStyle', 'Hidden', '-File', $clip -Wait
 Start-Sleep 3
-$spilled = @(Get-ChildItem (Join-Path $env:LOCALAPPDATA 'cache\quickshell\clipboard') -Recurse -Filter '*.txt' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $before })
+$spilled = @(Get-ChildItem (Join-Path $riceport 'cache\clipboard') -Recurse -Filter '*.txt' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $before })
 Check 'large clipboard text kept on disk' ($spilled.Count -eq 1) "$($spilled.Count) files"
 [IO.File]::WriteAllText($clip, 'Add-Type -AssemblyName System.Windows.Forms; [Windows.Forms.Clipboard]::Clear()')
 Start-Process powershell.exe -ArgumentList '-NoProfile', '-STA', '-WindowStyle', 'Hidden', '-File', $clip -Wait

@@ -20,12 +20,12 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 foreach ($f in 'smoke.ps1', 'fonttest.qml', 'inherit.qml') { Copy-Item -Force (Join-Path $here $f) $stage }
 Copy-Item -Force $CompileCheck (Join-Path $stage 'compilecheck.qml')
 if ($Setup -and (Test-Path $Setup)) {
-    Copy-Item -Force $Setup (Join-Path $stage 'ii-windows-setup.exe')
+    Copy-Item -Force $Setup (Join-Path $stage 'riceport-setup.exe')
 } else {
     Write-Output "NOTE  no -Setup given - the setup/update check will be skipped"
 }
 
-$colors = Join-Path $env:LOCALAPPDATA 'quickshell\State\user\generated\colors.json'
+$colors = Join-Path $env:LOCALAPPDATA 'Riceport\state\user\generated\colors.json'
 if (-not (Test-Path $colors)) {
     New-Item -ItemType Directory -Force (Split-Path $colors) | Out-Null
     Copy-Item (Join-Path $dev 'config\ii\defaults\windows\colors.json') $colors
@@ -45,14 +45,14 @@ $lines = @("INFO  machine  $machine (PowerShell process $arch), qsw.exe $exeArch
 $lines | ForEach-Object { $_ }
 if ($Output) { [IO.File]::WriteAllLines($Output, $lines) }
 
-Get-ChildItem (Join-Path $env:LOCALAPPDATA 'quickshell\run\by-id') -Recurse -Filter log.log -ErrorAction SilentlyContinue |
+Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Riceport\logs\by-id') -Recurse -Filter log.log -ErrorAction SilentlyContinue |
     ForEach-Object { Copy-Item $_.FullName (Join-Path $Work ("logs\" + $_.Directory.Name + '.log')) -ErrorAction SilentlyContinue }
 
-$runnerLimits = @('region screenshot captured (async)', 'install folder is free once ii stops')
+$runnerLimits = @('region screenshot captured (async)', 'install folder is free once Riceport stops')
 $failed = @($out | Where-Object { $_ -like 'FAIL  *' } | ForEach-Object { ($_ -replace '^FAIL  ', '') -replace '  \(.*$', '' })
 $known = @($failed | Where-Object { $runnerLimits -contains $_ })
 $real = @($failed | Where-Object { $runnerLimits -notcontains $_ })
-if ($known.Count) { "NOTE  failing because of the CI runner, not ii (elevated session, virtual display): " + ($known -join '; ') }
+if ($known.Count) { "NOTE  failing because of the CI runner, not Riceport (elevated session, virtual display): " + ($known -join '; ') }
 if (-not ($out -match '^RESULT: ')) { "no smoke result"; exit 1 }
 if ($real.Count) { exit 1 }
 exit 0

@@ -42,7 +42,7 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      - name: Check out quickshell and ii at the locked commits
+      - name: Check out Riceport Quickshell and dots at the locked commits
         run: |
           while read -r name url sha; do
             [ -z "$name" ] && continue
@@ -108,11 +108,11 @@ jobs:
           cmake -S quickshell -B build/qs -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl \
             -DCMAKE_PREFIX_PATH="$QT_WIN" -DCLI11_INCLUDE_DIR="$CLI11_DIR/include" \
-            -DQS_PRODUCT_NAME=ii-windows -DQS_COMPANY_NAME=nunreasonable -DQS_VERSION_FILE="$(cygpath -m "$PWD/VERSION")"
+            -DQS_PRODUCT_NAME=Riceport -DQS_WINDOWS_ROOT=Riceport -DQS_VERSION_FILE="$(cygpath -m "$PWD/VERSION")"
           cmake --build build/qs
 
       - name: Build the setup
-        run: cd installer && cargo build --release --locked --target x86_64-pc-windows-msvc -p ii-windows-setup
+        run: cd installer && cargo build --release --locked --target x86_64-pc-windows-msvc -p riceport-setup
 
       - name: Build matugen
         run: cargo install matugen --version "$MATUGEN_VERSION" --locked --root build/matugen
@@ -142,11 +142,11 @@ jobs:
           export QMLCACHEGEN="$QT_WIN/bin/qmlcachegen.exe"
           tools/deploy-ii.sh
           tools/release.sh
-          (cd dist/release && sha256sum ii-windows-setup.exe ii-windows-*.zip)
+          (cd dist/release && sha256sum riceport-setup.exe riceport-*.zip)
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ii-windows-${{ env.ARTIFACT_REF }}-${{ github.run_number }}
+          name: riceport-${{ env.ARTIFACT_REF }}-${{ github.run_number }}
           path: dist/release/
           if-no-files-found: error
 
@@ -269,6 +269,7 @@ jobs:
           git init -q quickshell
           git -C quickshell fetch -q --depth 1 "$url" "$sha"
           git -C quickshell checkout -q FETCH_HEAD
+          git -C quickshell submodule update -q --init --recursive
           echo "quickshell $(git -C quickshell rev-parse HEAD)"
 
       - name: Paths
@@ -326,7 +327,7 @@ jobs:
           cmake -S quickshell -B build/qs -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl \
             -DCMAKE_PREFIX_PATH="$QT_WIN" -DCLI11_INCLUDE_DIR="$CLI11_DIR/include" \
-            -DQS_PRODUCT_NAME=ii-windows -DQS_COMPANY_NAME=nunreasonable -DQS_VERSION_FILE="$(cygpath -m "$PWD/VERSION")"
+            -DQS_PRODUCT_NAME=Riceport -DQS_WINDOWS_ROOT=Riceport -DQS_VERSION_FILE="$(cygpath -m "$PWD/VERSION")"
           cmake --build build/qs 2>&1 | tee build/qs-build.log
 
       - name: Check the architecture
@@ -435,7 +436,7 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      - name: Check out quickshell and ii at the locked commits
+      - name: Check out Riceport Quickshell and dots at the locked commits
         run: |
           while read -r name url sha; do
             [ -z "$name" ] && continue
@@ -498,14 +499,14 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: ii-windows-${{ env.ARTIFACT_REF }}-${{ github.run_number }}
+          name: riceport-${{ env.ARTIFACT_REF }}-${{ github.run_number }}
           path: build/x64
 
       - name: Take the setup from the x64 package
         run: |
           mkdir -p build/setup
-          cp -f build/x64/ii-windows-setup.exe build/setup/
-          python - build/setup/ii-windows-setup.exe <<'PY'
+          cp -f build/x64/riceport-setup.exe build/setup/
+          python - build/setup/riceport-setup.exe <<'PY'
           import struct, sys
           names = {0x8664: "x64", 0xAA64: "arm64"}
           bad = False
@@ -542,13 +543,13 @@ jobs:
           MICROTEX_DIR: build/microtex
           VDA_DLL: build/vda-bin/VirtualDesktopAccessor.dll
           VCREDIST_DIR: build/vcredist
-          SETUP_EXE: build/setup/ii-windows-setup.exe
+          SETUP_EXE: build/setup/riceport-setup.exe
           SKIP_SETUP_BUILD: "1"
         run: |
           export QMLCACHEGEN="$QT_WIN/bin/qmlcachegen.exe"
           tools/deploy-ii.sh
           tools/release.sh
-          (cd dist/release && sha256sum ii-windows-setup.exe ii-windows-*-arm64.zip)
+          (cd dist/release && sha256sum riceport-setup.exe riceport-*-arm64.zip)
 
       - name: Check the staged package is all ARM64 and self-contained
         shell: powershell
@@ -558,7 +559,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ii-windows-${{ env.ARTIFACT_REF }}-${{ github.run_number }}-arm64
+          name: riceport-${{ env.ARTIFACT_REF }}-${{ github.run_number }}-arm64
           path: dist/release/
           if-no-files-found: error
 
@@ -586,7 +587,7 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      - name: Check out ii at the locked commit
+      - name: Check out Riceport dots at the locked commit
         run: |
           read -r name url sha < <(grep '^ii ' sources.lock)
           git init -q ii
@@ -596,7 +597,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: ii-windows-${{ env.ARTIFACT_REF }}-${{ github.run_number }}
+          name: riceport-${{ env.ARTIFACT_REF }}-${{ github.run_number }}
           path: pkg
 
       - uses: actions/download-artifact@v4
@@ -606,7 +607,8 @@ jobs:
 
       - name: Setup picks the x64 package on this runner
         run: |
-          zip="$(ls pkg/ii-windows-*.zip)"
+          (cd pkg && sha256sum -c -- *.zip.sha256)
+          zip="$(ls pkg/riceport-*.zip)"
           echo "package $zip"
           IIW_EXPECT_NATIVE_ARCH=${{ matrix.native }} IIW_EXPECT_PACKAGE_ARCH=x64 IIW_TEST_PACKAGE="$(cygpath -w "$PWD/$zip")" \
             setup/iiw-setup-core-tests.exe arch:: package::tests::release_package_on_this_runner
@@ -617,8 +619,8 @@ jobs:
       - name: Smoke test
         shell: powershell
         run: |
-          $zip = Get-ChildItem pkg -Filter 'ii-windows-*.zip' | Where-Object Name -notlike '*.sha256' | Select-Object -First 1
-          & tools\smoke\ci-smoke.ps1 -Package $zip.FullName -Setup pkg\ii-windows-setup.exe -CompileCheck pkg\compilecheck.qml -Work "$env:RUNNER_TEMP\iiw" -Output "$env:RUNNER_TEMP\iiw\smoke.txt"
+          $zip = Get-ChildItem pkg -Filter 'riceport-*.zip' | Where-Object Name -notlike '*.sha256' | Select-Object -First 1
+          & tools\smoke\ci-smoke.ps1 -Package $zip.FullName -Setup pkg\riceport-setup.exe -CompileCheck pkg\compilecheck.qml -Work "$env:RUNNER_TEMP\iiw" -Output "$env:RUNNER_TEMP\iiw\smoke.txt"
           exit $LASTEXITCODE
 
       - uses: actions/upload-artifact@v4
@@ -646,7 +648,7 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      - name: Check out ii at the locked commit
+      - name: Check out Riceport dots at the locked commit
         run: |
           read -r name url sha < <(grep '^ii ' sources.lock)
           git init -q ii
@@ -656,7 +658,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: ii-windows-${{ env.ARTIFACT_REF }}-${{ github.run_number }}-arm64
+          name: riceport-${{ env.ARTIFACT_REF }}-${{ github.run_number }}-arm64
           path: pkg
 
       - uses: actions/download-artifact@v4
@@ -666,7 +668,8 @@ jobs:
 
       - name: Setup picks ARM64 when it runs emulated
         run: |
-          zip="$(ls pkg/ii-windows-*-arm64.zip)"
+          (cd pkg && sha256sum -c -- *.zip.sha256)
+          zip="$(ls pkg/riceport-*-arm64.zip)"
           echo "package $zip"
           IIW_EXPECT_NATIVE_ARCH=arm64 IIW_EXPECT_PACKAGE_ARCH=arm64 IIW_TEST_PACKAGE="$(cygpath -w "$PWD/$zip")" \
             setup/iiw-setup-core-tests.exe arch:: package::tests::release_package_on_this_runner
@@ -677,8 +680,8 @@ jobs:
       - name: Smoke test
         shell: powershell
         run: |
-          $zip = Get-ChildItem pkg -Filter 'ii-windows-*-arm64.zip' | Where-Object Name -notlike '*.sha256' | Select-Object -First 1
-          & tools\smoke\ci-smoke.ps1 -Package $zip.FullName -Setup pkg\ii-windows-setup.exe -CompileCheck pkg\compilecheck.qml -Work "$env:RUNNER_TEMP\iiw" -Output "$env:RUNNER_TEMP\iiw\smoke.txt"
+          $zip = Get-ChildItem pkg -Filter 'riceport-*-arm64.zip' | Where-Object Name -notlike '*.sha256' | Select-Object -First 1
+          & tools\smoke\ci-smoke.ps1 -Package $zip.FullName -Setup pkg\riceport-setup.exe -CompileCheck pkg\compilecheck.qml -Work "$env:RUNNER_TEMP\iiw" -Output "$env:RUNNER_TEMP\iiw\smoke.txt"
           exit $LASTEXITCODE
 
       - uses: actions/upload-artifact@v4
