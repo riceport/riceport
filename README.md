@@ -1,5 +1,9 @@
 <div align="center">
-    <h1>riceport</h1>
+    <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/riceport-mark-white.svg">
+        <img src="assets/riceport-mark-black.svg" alt="Riceport" width="180">
+    </picture>
+    <h1>Riceport</h1>
     <h3>【 Linux rices, faithfully ported to Windows 10 and 11 】</h3>
 </div>
 
