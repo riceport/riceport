@@ -48,7 +48,7 @@ jobs:
             [ -z "$name" ] && continue
             git init -q "$name"
             git -C "$name" fetch -q --depth 1 "$url" "$sha"
-            git -C "$name" checkout -q FETCH_HEAD
+            git -C "$name" -c core.symlinks=false checkout -q FETCH_HEAD
             git -C "$name" submodule update -q --init --recursive
             echo "$name $(git -C "$name" rev-parse HEAD)"
           done < sources.lock
@@ -442,7 +442,7 @@ jobs:
             [ -z "$name" ] && continue
             git init -q "$name"
             git -C "$name" fetch -q --depth 1 "$url" "$sha"
-            git -C "$name" checkout -q FETCH_HEAD
+            git -C "$name" -c core.symlinks=false checkout -q FETCH_HEAD
             git -C "$name" submodule update -q --init --recursive
             echo "$name $(git -C "$name" rev-parse HEAD)"
           done < sources.lock
@@ -592,7 +592,7 @@ jobs:
           read -r name url sha < <(grep '^ii ' sources.lock)
           git init -q ii
           git -C ii fetch -q --depth 1 "$url" "$sha"
-          git -C ii checkout -q FETCH_HEAD
+          git -C ii -c core.symlinks=false checkout -q FETCH_HEAD
           git -C ii submodule update -q --init --recursive
 
       - uses: actions/download-artifact@v4
@@ -653,7 +653,7 @@ jobs:
           read -r name url sha < <(grep '^ii ' sources.lock)
           git init -q ii
           git -C ii fetch -q --depth 1 "$url" "$sha"
-          git -C ii checkout -q FETCH_HEAD
+          git -C ii -c core.symlinks=false checkout -q FETCH_HEAD
           git -C ii submodule update -q --init --recursive
 
       - uses: actions/download-artifact@v4
