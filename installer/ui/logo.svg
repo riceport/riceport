@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+<title id="title">Illogical Windows — simplified mark</title>
+<defs>
+<path id="panes" d="M10 40Q10 17 33 17H58V57H10Z M63 10H105Q118 10 118 23V66H63Z M10 62H58V117H24Q10 117 10 103Z M63 71H118V89Q118 111 96 111H63Z"/>
+<linearGradient id="jade" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#38c3a7"/><stop offset="0.55" stop-color="#51debd"/><stop offset="1" stop-color="#80e6bd"/></linearGradient>
+</defs>
+<use href="#panes" fill="url(#jade)"/>
+<g transform="translate(64 64) rotate(15)" fill="none" stroke="#1e202b" stroke-width="11" stroke-linecap="round"><path d="M0-21V21 M-18.2-10.5L18.2 10.5 M-18.2 10.5L18.2-10.5"/></g>
+</svg>

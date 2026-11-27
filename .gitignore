@@ -1,0 +1,14 @@
+/quickshell/
+/ii/
+/toolchain/
+/build/
+/dist/
+*.png
+!/assets/*.png
+*.ppm
+/quickshell-shims/
+/wt-*/
+/tools/songrec/upstream/
+/tools/songrec/bin/
+/tools/songrec/songrec-win/target/
+/tools/vda/bin/
