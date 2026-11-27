@@ -4,7 +4,7 @@
 
 <h1 align="center">Riceport</h1>
 
-<p align="center"><b>Linux rices, faithfully ported to Windows 11.</b></p>
+<p align="center"><b>Linux rices, faithfully ported for Windows 11.</b></p>
 
 <p align="center">
   <img src="https://img.shields.io/github/stars/riceport/riceport?style=flat-square&logo=github&label=stars&color=F2BCD8&labelColor=5635B5" alt="Stars">
