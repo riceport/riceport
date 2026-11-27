@@ -67,7 +67,7 @@ fn parse_args() -> Args {
 
 fn new_session_dir(paths: &Paths) -> PathBuf {
 	let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().subsec_nanos();
-	paths.temp.join(format!("ii-windows-setup-{}-{:x}", std::process::id(), nanos))
+	paths.temp.join(format!("riceport-setup-{}-{:x}", std::process::id(), nanos))
 }
 
 fn relaunch_from_temp(exe: &Path, paths: &Paths) -> bool {
@@ -150,6 +150,7 @@ struct Info {
 	settings_exist: bool,
 	defender_folders: Vec<String>,
 	current_style: Option<String>,
+	current_layout: Option<String>,
 	unmanaged_files: bool,
 }
 
@@ -212,11 +213,12 @@ fn info(state: tauri::State<'_, AppState>) -> Info {
 		offline,
 		offline_error: state.offline_error.clone(),
 		install_dir: p.install_dir.display().to_string(),
-		settings_dir: p.settings.display().to_string(),
+		settings_dir: p.root.display().to_string(),
 		user_data_dir: p.user_state().display().to_string(),
-		settings_exist: p.settings.exists(),
+		settings_exist: p.rices.exists() || p.legacy_settings.exists(),
 		defender_folders: p.defender_folders().iter().map(|d| d.display().to_string()).collect(),
-		current_style: iiw_setup_core::style::read(&p.settings.join(iiw_setup_core::style::CONFIG_FILE)),
+		current_style: iiw_setup_core::style::read(&p.root),
+		current_layout: iiw_setup_core::style::read_layout(&p.root),
 	}
 }
 
@@ -483,7 +485,7 @@ fn ready(window: tauri::WebviewWindow) {
 fn main() {
 	if !win::webview2_present() {
 		let pt = win::ui_language_is_portuguese();
-		let title = "illogical-impulse Setup";
+		let title = "Riceport Setup";
 		let text = if pt {
 			"Este instalador precisa do Microsoft Edge WebView2 Runtime, que esta versão do Windows pode não ter instalado. Abrir a página de download da Microsoft agora?"
 		} else {
@@ -515,10 +517,10 @@ fn main() {
 		win::wait_exit(pid, std::time::Duration::from_secs(15));
 	}
 
-	let _instance = match win::single_instance("Local\\ii-windows-setup") {
+	let _instance = match win::single_instance("Local\\riceport-setup") {
 		Some(h) => h,
 		None => {
-			win::message_box("illogical-impulse Setup", "The setup is already running.");
+			win::message_box("Riceport Setup", "The setup is already running.");
 			return;
 		}
 	};
@@ -584,7 +586,7 @@ fn main() {
 		])
 		.setup(move |app| {
 			WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-				.title("illogical-impulse Setup")
+				.title("Riceport Setup")
 				.inner_size(980.0, 660.0)
 				.resizable(false)
 				.maximizable(false)

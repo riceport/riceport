@@ -6,30 +6,36 @@ pub struct Paths {
 	pub roaming: PathBuf,
 	pub temp: PathBuf,
 	pub start_menu: PathBuf,
+	pub root: PathBuf,
 	pub install_dir: PathBuf,
-	pub quickshell: PathBuf,
-	pub ii_config: PathBuf,
+	pub shell: PathBuf,
+	pub rices: PathBuf,
 	pub colors: PathBuf,
-	pub settings: PathBuf,
 	pub user_fonts: PathBuf,
 	pub wt_fragment: PathBuf,
+	pub legacy_install: PathBuf,
+	pub legacy_quickshell: PathBuf,
+	pub legacy_settings: PathBuf,
 }
 
 impl Paths {
 	pub fn from_roots(local: &Path, roaming: &Path, temp: &Path, start_menu: &Path) -> Paths {
-		let quickshell = local.join("quickshell");
+		let root = local.join("Riceport");
 		Paths {
 			local: local.into(),
 			roaming: roaming.into(),
 			temp: temp.into(),
 			start_menu: start_menu.into(),
-			install_dir: local.join("ii-windows"),
-			ii_config: quickshell.join("ii"),
-			colors: quickshell.join("State").join("user").join("generated").join("colors.json"),
-			quickshell,
-			settings: local.join("illogical-impulse"),
+			install_dir: root.join("app"),
+			shell: root.join("shell"),
+			rices: root.join("rices"),
+			colors: root.join("state").join("user").join("generated").join("colors.json"),
 			user_fonts: local.join("Microsoft").join("Windows").join("Fonts"),
 			wt_fragment: local.join("Microsoft").join("Windows Terminal").join("Fragments").join("illogical-impulse"),
+			legacy_install: local.join("ii-windows"),
+			legacy_quickshell: local.join("quickshell"),
+			legacy_settings: local.join("illogical-impulse"),
+			root,
 		}
 	}
 
@@ -49,10 +55,16 @@ impl Paths {
 		self.install_dir.join("backup")
 	}
 	pub fn staging(&self) -> PathBuf {
-		self.local.join("ii-windows.staging")
+		self.root.join("app.staging")
 	}
 	pub fn previous(&self) -> PathBuf {
-		self.local.join("ii-windows.previous")
+		self.root.join("app.previous")
+	}
+	pub fn shell_new(&self) -> PathBuf {
+		self.root.join("shell.new")
+	}
+	pub fn shell_old(&self) -> PathBuf {
+		self.root.join("shell.old")
 	}
 	pub fn qs_exe(&self) -> PathBuf {
 		self.install_dir.join("qs.exe")
@@ -61,24 +73,42 @@ impl Paths {
 		self.install_dir.join("qsw.exe")
 	}
 	pub fn settings_qml(&self) -> PathBuf {
-		self.ii_config.join("settings.qml")
+		self.shell.join("settings.qml")
 	}
 	pub fn default_colors(&self) -> PathBuf {
-		self.ii_config.join("defaults").join("windows").join("colors.json")
+		self.shell.join("defaults").join("windows").join("colors.json")
 	}
-	pub fn quickshell_dirs(&self) -> Vec<PathBuf> {
-		["ii", "State", "cache", "run"].iter().map(|d| self.quickshell.join(d)).collect()
+	pub fn global_config(&self) -> PathBuf {
+		self.root.join(crate::style::GLOBAL_FILE)
+	}
+	pub fn user_dir(&self) -> PathBuf {
+		self.root.join("user")
+	}
+	pub fn state_dir(&self) -> PathBuf {
+		self.root.join("state")
+	}
+	pub fn logs_dir(&self) -> PathBuf {
+		self.root.join("logs")
+	}
+	pub fn qmlcache(&self) -> PathBuf {
+		self.generic_cache().join("qmlcache")
+	}
+	pub fn program_dirs(&self) -> Vec<PathBuf> {
+		vec![self.shell.clone(), self.generic_cache(), self.logs_dir(), self.shell_new(), self.shell_old()]
+	}
+	pub fn user_data(&self) -> Vec<PathBuf> {
+		vec![self.rices.clone(), self.global_config(), self.user_dir(), self.state_dir()]
 	}
 	pub fn defender_folders(&self) -> Vec<PathBuf> {
-		vec![self.install_dir.clone(), self.quickshell.clone(), self.settings.clone(), self.temp.join("quickshell")]
+		vec![self.root.clone()]
 	}
 	pub fn user_state(&self) -> PathBuf {
-		self.quickshell.join("State").join("user")
+		self.state_dir().join("user")
 	}
 	pub fn generic_cache(&self) -> PathBuf {
-		self.local.join("cache")
+		self.root.join("cache")
 	}
 	pub fn ii_temp(&self) -> PathBuf {
-		self.temp.join("quickshell")
+		self.generic_cache().join("temp")
 	}
 }

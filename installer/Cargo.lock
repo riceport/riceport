@@ -1471,17 +1471,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ii-windows-setup"
-version = "26.2.0"
-dependencies = [
- "iiw-setup-core",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
-]
-
-[[package]]
 name = "iiw-setup-core"
 version = "26.2.0"
 dependencies = [
@@ -2559,6 +2548,17 @@ dependencies = [
  "wasm-bindgen-futures",
  "wasm-streams",
  "web-sys",
+]
+
+[[package]]
+name = "riceport-setup"
+version = "26.2.0"
+dependencies = [
+ "iiw-setup-core",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
 ]
 
 [[package]]

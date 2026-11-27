@@ -97,7 +97,7 @@ pub fn inspect(path: &Path) -> Result<PackageInfo, Error> {
 	}
 	if ver.is_empty() {
 		return Err(Error::Invalid(
-			"the package has no VERSION file and its name isn't ii-windows-<version>.zip".into(),
+			"the package has no VERSION file and its name isn't riceport-<version>.zip".into(),
 		));
 	}
 	let has_setup_exe = names.iter().any(|n| n.eq_ignore_ascii_case(&format!("{prefix}{}", crate::SETUP_EXE)));
@@ -243,7 +243,7 @@ mod tests {
 	#[test]
 	fn inspect_and_extract() {
 		let d = tmp("a");
-		let zip_path = d.join("ii-windows-0.3.0.zip");
+		let zip_path = d.join("riceport-0.3.0.zip");
 		let files: &[(&str, &[u8])] = &[
 			("qsw.exe", b"MZ"),
 			("qs.exe", b"MZ"),
@@ -269,7 +269,7 @@ mod tests {
 	#[test]
 	fn extract_keeps_entry_times() {
 		let d = tmp("c");
-		let zip_path = d.join("ii-windows-0.4.0.zip");
+		let zip_path = d.join("riceport-0.4.0.zip");
 		let mut w = zip::ZipWriter::new(File::create(&zip_path).unwrap());
 		let when = zip::DateTime::from_date_and_time(2026, 10, 8, 20, 30, 4).unwrap();
 		let opts = zip::write::SimpleFileOptions::default().last_modified_time(when);
@@ -289,20 +289,20 @@ mod tests {
 	#[test]
 	fn single_top_folder_and_rejects() {
 		let d = tmp("b");
-		let zip_path = d.join("ii-windows-0.1.0.zip");
-		make_zip(&zip_path, "ii-windows/", &[("qsw.exe", b"MZ"), ("qs.exe", b"MZ"), ("config/ii/shell.qml", b"x")]);
+		let zip_path = d.join("riceport-0.1.0.zip");
+		make_zip(&zip_path, "riceport/", &[("qsw.exe", b"MZ"), ("qs.exe", b"MZ"), ("config/ii/shell.qml", b"x")]);
 		let info = inspect(&zip_path).unwrap();
-		assert_eq!(info.prefix, "ii-windows/");
+		assert_eq!(info.prefix, "riceport/");
 		assert_eq!(info.version, "0.1.0");
 		let out = d.join("out");
 		extract(&info, &out, &mut |_, _| {}, &|| false).unwrap();
 		assert!(out.join("qsw.exe").is_file());
 
-		let bad = d.join("ii-windows-0.2.0.zip");
+		let bad = d.join("riceport-0.2.0.zip");
 		make_zip(&bad, "", &[("readme.txt", b"x")]);
 		assert!(matches!(inspect(&bad), Err(Error::Invalid(_))));
-		std::fs::write(d.join("ii-windows-9.9.9.zip"), b"not a zip").unwrap();
-		assert!(matches!(inspect(&d.join("ii-windows-9.9.9.zip")), Err(Error::Zip(_))));
+		std::fs::write(d.join("riceport-9.9.9.zip"), b"not a zip").unwrap();
+		assert!(matches!(inspect(&d.join("riceport-9.9.9.zip")), Err(Error::Zip(_))));
 		std::fs::remove_dir_all(&d).unwrap();
 	}
 
@@ -321,17 +321,17 @@ mod tests {
 		let arm = pe(arch::MACHINE_ARM64);
 		let x64 = pe(arch::MACHINE_X64);
 
-		let named_plain = d.join("ii-windows-26.1.2.0.zip");
+		let named_plain = d.join("riceport-26.1.2.0.zip");
 		make_zip(&named_plain, "", &[("qsw.exe", &arm), ("qs.exe", &arm), ("config/ii/shell.qml", b"x")]);
 		let info = inspect(&named_plain).unwrap();
 		assert_eq!(info.arch, Arch::Arm64, "the binary wins over the name");
 		assert_eq!(info.version, "26.1.2.0");
 
-		let named_arm = d.join("ii-windows-26.1.2.0-arm64.zip");
-		make_zip(&named_arm, "ii-windows/", &[("qsw.exe", &x64), ("qs.exe", &x64), ("config/ii/shell.qml", b"x")]);
+		let named_arm = d.join("riceport-26.1.2.0-arm64.zip");
+		make_zip(&named_arm, "riceport/", &[("qsw.exe", &x64), ("qs.exe", &x64), ("config/ii/shell.qml", b"x")]);
 		assert_eq!(inspect(&named_arm).unwrap().arch, Arch::X64);
 
-		let stub = d.join("ii-windows-26.1.3.0-arm64.zip");
+		let stub = d.join("riceport-26.1.3.0-arm64.zip");
 		make_zip(&stub, "", &[("qsw.exe", b"MZ"), ("qs.exe", b"MZ"), ("config/ii/shell.qml", b"x")]);
 		let info = inspect(&stub).unwrap();
 		assert_eq!(
@@ -359,20 +359,20 @@ mod tests {
 	fn offline_package_for_this_pc() {
 		let d = tmp("offline");
 		let touch = |n: &str| std::fs::write(d.join(n), b"zip").unwrap();
-		touch("ii-windows-26.1.2.0.zip");
-		touch("ii-windows-26.1.2.0-arm64.zip");
-		touch("ii-windows-26.1.1.0-arm64.zip");
-		touch("ii-windows-setup.exe");
-		assert_eq!(find_offline(&d, Arch::X64).unwrap(), d.join("ii-windows-26.1.2.0.zip"));
-		assert_eq!(find_offline(&d, Arch::Arm64).unwrap(), d.join("ii-windows-26.1.2.0-arm64.zip"));
-		touch("ii-windows-26.1.3.0.zip");
+		touch("riceport-26.1.2.0.zip");
+		touch("riceport-26.1.2.0-arm64.zip");
+		touch("riceport-26.1.1.0-arm64.zip");
+		touch("riceport-setup.exe");
+		assert_eq!(find_offline(&d, Arch::X64).unwrap(), d.join("riceport-26.1.2.0.zip"));
+		assert_eq!(find_offline(&d, Arch::Arm64).unwrap(), d.join("riceport-26.1.2.0-arm64.zip"));
+		touch("riceport-26.1.3.0.zip");
 		assert_eq!(
 			find_offline(&d, Arch::Arm64).unwrap(),
-			d.join("ii-windows-26.1.3.0.zip"),
+			d.join("riceport-26.1.3.0.zip"),
 			"a newer x64 beats an older arm64"
 		);
-		std::fs::remove_file(d.join("ii-windows-26.1.2.0.zip")).unwrap();
-		std::fs::remove_file(d.join("ii-windows-26.1.3.0.zip")).unwrap();
+		std::fs::remove_file(d.join("riceport-26.1.2.0.zip")).unwrap();
+		std::fs::remove_file(d.join("riceport-26.1.3.0.zip")).unwrap();
 		assert_eq!(find_offline(&d, Arch::X64), None, "an x64 PC never picks an arm64 package");
 		std::fs::remove_dir_all(&d).unwrap();
 	}

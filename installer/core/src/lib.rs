@@ -21,16 +21,16 @@ pub mod ops;
 #[cfg(windows)]
 pub mod win;
 
-pub const SETUP_EXE: &str = "ii-windows-setup.exe";
+pub const SETUP_EXE: &str = "riceport-setup.exe";
 pub const MANIFEST: &str = "install-manifest.json";
 pub const LOG: &str = "setup.log";
-pub const UNINSTALL_KEY_NAME: &str = "ii-windows";
-pub const RUN_VALUE: &str = "illogical-impulse";
+pub const UNINSTALL_KEY_NAME: &str = "Riceport";
+pub const RUN_VALUE: &str = "Riceport";
 pub const CREDENTIAL_TARGET: &str = "illogical-impulse";
-pub const SHORTCUT_MAIN: &str = "illogical-impulse.lnk";
-pub const SHORTCUT_SETTINGS: &str = "illogical-impulse Settings.lnk";
-pub const DISPLAY_NAME: &str = "illogical-impulse (ii-windows)";
-pub const PUBLISHER: &str = "nunreasonable";
+pub const SHORTCUT_MAIN: &str = "Riceport.lnk";
+pub const SHORTCUT_SETTINGS: &str = "Riceport Settings.lnk";
+pub const DISPLAY_NAME: &str = "Riceport";
+pub const PUBLISHER: &str = "Riceport";
 
 pub const TERMINAL_TOOLS: [(&str, &str); 4] = [
 	("JanDeDobbeleer.OhMyPosh", "oh-my-posh"),

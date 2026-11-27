@@ -5,7 +5,7 @@ const BLOCK_LINES: [&str; 6] = [
 	BEGIN,
 	"# Loads illogical-impulse's terminal setup (prompt, colors, aliases). Remove this block, markers",
 	"# included, to turn it off; the ii installer removes it on uninstall.",
-	"$IiProfile = Join-Path $env:LOCALAPPDATA 'quickshell\\ii\\defaults\\windows\\terminal\\profile.ps1'",
+	"$IiProfile = Join-Path $env:LOCALAPPDATA 'Riceport\\shell\\defaults\\windows\\terminal\\profile.ps1'",
 	"if (Test-Path -LiteralPath $IiProfile) { . $IiProfile }",
 	END,
 ];
@@ -234,7 +234,7 @@ mod tests {
 		let expected = "# >>> illogical-impulse >>>\r\n\
 # Loads illogical-impulse's terminal setup (prompt, colors, aliases). Remove this block, markers\r\n\
 # included, to turn it off; the ii installer removes it on uninstall.\r\n\
-$IiProfile = Join-Path $env:LOCALAPPDATA 'quickshell\\ii\\defaults\\windows\\terminal\\profile.ps1'\r\n\
+$IiProfile = Join-Path $env:LOCALAPPDATA 'Riceport\\shell\\defaults\\windows\\terminal\\profile.ps1'\r\n\
 if (Test-Path -LiteralPath $IiProfile) { . $IiProfile }\r\n\
 # <<< illogical-impulse <<<\r\n";
 		assert_eq!(block("\r\n"), expected);

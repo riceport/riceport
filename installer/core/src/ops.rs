@@ -251,7 +251,7 @@ impl<'a> Ctx<'a> {
 	fn finish(&mut self, result: R<()>, can_launch: bool) -> bool {
 		let ok = result.is_ok();
 		if self.log.path().is_none() {
-			let p = self.paths.temp.join(format!("ii-windows-setup-{}.log", log::stamp()));
+			let p = self.paths.temp.join(format!("riceport-setup-{}.log", log::stamp()));
 			self.log.open(&p);
 			self.notes.push(
 				Msg::new("setup_log", format!("The log of this run is {}", p.display()))
@@ -380,7 +380,7 @@ pub fn preflight(paths: &Paths, action: Action, needed: u64, terminal: bool, ffm
 			Msg::new(
 				"win_too_old",
 				format!(
-					"Windows build {build}: ii-windows needs Windows 10 version 2004 (build 19041) or newer (22H2, build 19045, recommended), or Windows 11"
+					"Windows build {build}: Riceport needs Windows 10 version 2004 (build 19041) or newer (22H2, build 19045, recommended), or Windows 11"
 				),
 			)
 			.with("build", build.to_string()),
@@ -437,7 +437,7 @@ pub fn preflight(paths: &Paths, action: Action, needed: u64, terminal: bool, ffm
 			(Some(m), _) => checks.push(check(
 				"existing",
 				"info",
-				Msg::new("installed_version", format!("ii-windows {} is installed", m.version))
+				Msg::new("installed_version", format!("Riceport {} is installed", m.version))
 					.with("version", m.version.clone()),
 			)),
 			(None, Action::Install) if paths.install_dir.join("qsw.exe").exists() => checks.push(check(
@@ -455,7 +455,7 @@ pub fn preflight(paths: &Paths, action: Action, needed: u64, terminal: bool, ffm
 			(None, Action::Uninstall | Action::Repair | Action::Update) => checks.push(check(
 				"existing",
 				"error",
-				Msg::new("not_installed", "ii-windows isn't installed by this setup (no install manifest)"),
+				Msg::new("not_installed", "Riceport isn't installed by this setup (no install manifest)"),
 			)),
 			_ => {}
 		},
@@ -466,7 +466,7 @@ pub fn preflight(paths: &Paths, action: Action, needed: u64, terminal: bool, ffm
 		checks.push(check(
 			"running",
 			"info",
-			Msg::new("running_will_stop", "illogical-impulse is running and will be closed first"),
+			Msg::new("running_will_stop", "Riceport is running and will be closed first"),
 		));
 	}
 	for p in &others {
@@ -643,7 +643,7 @@ fn stop_ii(ctx: &mut Ctx, manifest: Option<&Manifest>) -> bool {
 	ctx.begin("stop");
 	let (mine, _) = ii_processes(&ctx.paths);
 	if mine.is_empty() {
-		ctx.skip("stop", Msg::new("not_running", "illogical-impulse wasn't running"));
+		ctx.skip("stop", Msg::new("not_running", "Riceport wasn't running"));
 		return false;
 	}
 	let qs = ctx.paths.qs_exe();
@@ -799,11 +799,11 @@ impl ConfigSwap {
 fn install_config(ctx: &mut Ctx) -> R<ConfigSwap> {
 	ctx.begin("config");
 	let src = ctx.paths.install_dir.join("config").join("ii");
-	let live = ctx.paths.ii_config.clone();
-	let fresh = ctx.paths.quickshell.join("ii.new");
-	let old = ctx.paths.quickshell.join("ii.old");
+	let live = ctx.paths.shell.clone();
+	let fresh = ctx.paths.shell_new();
+	let old = ctx.paths.shell_old();
 	let fail = |ctx: &Ctx, e: String| {
-		let m = Msg::new("config_failed", format!("Couldn't install the ii config into {}: {e}", live.display()))
+		let m = Msg::new("config_failed", format!("Couldn't install the shell into {}: {e}", live.display()))
 			.with("error", e)
 			.with("path", live.display().to_string());
 		ctx.fail("config", &m);
@@ -857,20 +857,21 @@ fn seed_colors(ctx: &mut Ctx, m: &mut Manifest, force: bool) {
 	}
 }
 
-fn apply_style(ctx: &mut Ctx, chosen: &str) -> bool {
+fn apply_style(ctx: &mut Ctx, chosen: &str, layout: &str) -> bool {
 	if chosen.is_empty() {
 		return false;
 	}
-	let config = ctx.paths.settings.join(style::CONFIG_FILE);
-	match style::write(&config, chosen) {
-		Ok(style::Outcome::Unchanged) => ctx.info(format!("   visual style {chosen}, unchanged")),
-		Ok(_) => ctx.info(format!("   visual style {chosen} set in {}", config.display())),
+	let layout = if layout.is_empty() { style::DEFAULT_LAYOUT } else { layout };
+	let global = ctx.paths.global_config();
+	match style::write(&ctx.paths.root, chosen, layout) {
+		Ok(style::Outcome::Unchanged) => ctx.info(format!("   environment {chosen}, tiling {layout}, unchanged")),
+		Ok(_) => ctx.info(format!("   environment {chosen}, tiling {layout} set in {}", global.display())),
 		Err(e) => {
 			ctx.warn(
 				"config",
-				Msg::new("style_failed", format!("Couldn't set the visual style in {}: {e}", config.display()))
+				Msg::new("style_failed", format!("Couldn't set the environment in {}: {e}", global.display()))
 					.with("error", e.to_string())
-					.with("path", config.display().to_string()),
+					.with("path", global.display().to_string()),
 			);
 			return false;
 		}
@@ -908,8 +909,8 @@ fn shortcuts_and_entry(ctx: &mut Ctx, m: &mut Manifest) {
 	let settings_args = format!("-n -p \"{}\"", p.settings_qml().display());
 	let mut ok = true;
 	for (lnk, args, desc) in [
-		(&main, "-n -c ii".to_string(), "illogical-impulse shell"),
-		(&settings, settings_args, "illogical-impulse settings"),
+		(&main, crate::startup::SHELL_ARGS.to_string(), "Riceport"),
+		(&settings, settings_args, "Riceport settings"),
 	] {
 		match win::create_shortcut(lnk, &p.qsw_exe(), &args, &p.install_dir, &icon, desc) {
 			Ok(()) => {
@@ -1836,8 +1837,8 @@ fn ii_shell_running(paths: &Paths) -> bool {
 }
 
 fn launch_exited_msg(paths: &Paths) -> Msg {
-	let folder = paths.quickshell.display().to_string();
-	Msg::new("launch_exited", format!("illogical-impulse closed right after starting; its logs are in {folder}"))
+	let folder = paths.logs_dir().display().to_string();
+	Msg::new("launch_exited", format!("Riceport closed right after starting; its logs are in {folder}"))
 		.with("folder", folder)
 }
 
@@ -2022,7 +2023,7 @@ pub fn install(ctx: &mut Ctx, source: &Source, run: &RunOptions) -> bool {
 		plan.push("launch");
 	}
 	ctx.plan(&plan);
-	ctx.info(format!("ii-windows setup {} - install from {}", ctx.setup_version, source.describe()));
+	ctx.info(format!("Riceport setup {} - install from {}", ctx.setup_version, source.describe()));
 	ctx.info(format!("options: {opts:?}, previous: {previous_opts:?}"));
 
 	let result = (|| -> R<()> {
@@ -2047,7 +2048,7 @@ pub fn install(ctx: &mut Ctx, source: &Source, run: &RunOptions) -> bool {
 		}
 		m.state = "installing".into();
 		seed_colors(ctx, &mut m, false);
-		apply_style(ctx, &opts.visual_style);
+		apply_style(ctx, &opts.visual_style, &opts.tiling_layout);
 		copy_setup_exe(ctx, &pkg);
 		save(ctx, &m);
 		apply_integrations(ctx, &mut m, &opts, &previous_opts, run, true);
@@ -2068,7 +2069,7 @@ pub fn install(ctx: &mut Ctx, source: &Source, run: &RunOptions) -> bool {
 
 pub fn update(ctx: &mut Ctx, source: &Source, run: &RunOptions) -> bool {
 	let Some(mut m) = Manifest::load(&ctx.paths.manifest()).ok().flatten() else {
-		return ctx.finish(Err(Msg::new("not_installed", "ii-windows isn't installed by this setup")), false);
+		return ctx.finish(Err(Msg::new("not_installed", "Riceport isn't installed by this setup")), false);
 	};
 	let mut plan = source_steps(source);
 	plan.extend(["stop", "files", "config", "shortcuts", "autostart", "finish"]);
@@ -2076,7 +2077,7 @@ pub fn update(ctx: &mut Ctx, source: &Source, run: &RunOptions) -> bool {
 	ctx.plan(&plan);
 	ctx.log.open(&ctx.paths.log());
 	ctx.info(format!(
-		"ii-windows setup {} - update {} -> {} from {}",
+		"Riceport setup {} - update {} -> {} from {}",
 		ctx.setup_version,
 		m.version,
 		source.version(),
@@ -2101,8 +2102,9 @@ pub fn update(ctx: &mut Ctx, source: &Source, run: &RunOptions) -> bool {
 		m.wanted_arch = Some(source.line(pkg.arch));
 		m.updated_at = Some(log::timestamp());
 		seed_colors(ctx, &mut m, false);
-		if apply_style(ctx, &run.options.visual_style) {
+		if apply_style(ctx, &run.options.visual_style, &run.options.tiling_layout) {
 			m.options.visual_style = run.options.visual_style.clone();
+			m.options.tiling_layout = run.options.tiling_layout.clone();
 		}
 		copy_setup_exe(ctx, &pkg);
 		shortcuts_and_entry(ctx, &mut m);
@@ -2129,7 +2131,7 @@ pub fn update(ctx: &mut Ctx, source: &Source, run: &RunOptions) -> bool {
 
 pub fn repair(ctx: &mut Ctx, source: &Source, run: &RunOptions) -> bool {
 	let Some(mut m) = Manifest::load(&ctx.paths.manifest()).ok().flatten() else {
-		return ctx.finish(Err(Msg::new("not_installed", "ii-windows isn't installed by this setup")), false);
+		return ctx.finish(Err(Msg::new("not_installed", "Riceport isn't installed by this setup")), false);
 	};
 	let opts = m.options.clone();
 	let had_policy = m.items.exec_policy.as_ref().is_some_and(|c| c.changed);
@@ -2139,15 +2141,15 @@ pub fn repair(ctx: &mut Ctx, source: &Source, run: &RunOptions) -> bool {
 	plan.extend(["finish", "launch"]);
 	ctx.plan(&plan);
 	ctx.log.open(&ctx.paths.log());
-	ctx.info(format!("ii-windows setup {} - repair {} from {}", ctx.setup_version, m.version, source.describe()));
+	ctx.info(format!("Riceport setup {} - repair {} from {}", ctx.setup_version, m.version, source.describe()));
 	let result = (|| -> R<()> {
 		let pkg = obtain_package(ctx, source)?;
 		stop_ii(ctx, Some(&m));
 
 		ctx.begin("settings");
-		let backup = ctx.paths.settings.join("backups").join(format!("repair-{}", log::stamp()));
+		let backup = ctx.paths.root.join("backups").join(format!("repair-{}", log::stamp()));
 		let mut moved = Vec::new();
-		if let Err((p, err)) = fsops::move_json_files(&ctx.paths.settings, &backup, &mut moved) {
+		if let Err((p, err)) = move_settings_aside(&ctx.paths, &backup, &mut moved) {
 			let m = io_msg("settings_failed", p.display(), err);
 			put_settings_back(ctx, &backup, &moved);
 			ctx.fail("settings", &m);
@@ -2166,8 +2168,7 @@ pub fn repair(ctx: &mut Ctx, source: &Source, run: &RunOptions) -> bool {
 		} else {
 			ctx.skip("settings", Msg::new("no_settings", "no settings files to reset"));
 		}
-		let qmlcache = ctx.paths.quickshell.join("cache").join("qmlcache");
-		let _ = fsops::remove_any(&qmlcache);
+		let _ = fsops::remove_any(&ctx.paths.qmlcache());
 
 		ctx.log.close();
 		let r = swap_in(ctx, &pkg, false);
@@ -2188,7 +2189,7 @@ pub fn repair(ctx: &mut Ctx, source: &Source, run: &RunOptions) -> bool {
 		m.wanted_arch = Some(source.line(pkg.arch));
 		m.repaired_at = Some(log::timestamp());
 		seed_colors(ctx, &mut m, true);
-		apply_style(ctx, &opts.visual_style);
+		apply_style(ctx, &opts.visual_style, &opts.tiling_layout);
 		copy_setup_exe(ctx, &pkg);
 		save(ctx, &m);
 		apply_integrations(ctx, &mut m, &opts, &opts, run, false);
@@ -2206,11 +2207,41 @@ pub fn repair(ctx: &mut Ctx, source: &Source, run: &RunOptions) -> bool {
 	ctx.finish(result, !run.launch)
 }
 
+const SETTINGS_ENTRIES: [&str; 2] = ["rices", crate::style::GLOBAL_FILE];
+
+fn move_settings_aside(
+	paths: &Paths,
+	backup: &Path,
+	moved: &mut Vec<std::ffi::OsString>,
+) -> Result<(), (PathBuf, std::io::Error)> {
+	for name in SETTINGS_ENTRIES {
+		let src = paths.root.join(name);
+		if !src.exists() {
+			continue;
+		}
+		std::fs::create_dir_all(backup).map_err(|e| (backup.to_path_buf(), e))?;
+		std::fs::rename(&src, backup.join(name)).map_err(|e| (src.clone(), e))?;
+		moved.push(name.into());
+	}
+	Ok(())
+}
+
+fn put_settings_back_from(paths: &Paths, backup: &Path, names: &[std::ffi::OsString]) -> std::io::Result<()> {
+	for name in names {
+		let dest = paths.root.join(name);
+		if dest.exists() {
+			fsops::remove_any(&dest)?;
+		}
+		std::fs::rename(backup.join(name), &dest)?;
+	}
+	Ok(())
+}
+
 fn put_settings_back(ctx: &mut Ctx, backup: &Path, names: &[std::ffi::OsString]) {
 	if names.is_empty() {
 		return;
 	}
-	match fsops::copy_back(backup, &ctx.paths.settings, names) {
+	match put_settings_back_from(&ctx.paths, backup, names) {
 		Ok(()) => ctx.info(format!("   settings put back from {}", backup.display())),
 		Err(e) => ctx.note(
 			Msg::new(
@@ -2238,7 +2269,7 @@ fn schedule_leftovers(ctx: &mut Ctx, files: &[PathBuf]) {
 
 pub fn uninstall(ctx: &mut Ctx, run: &RunOptions) -> bool {
 	let Some(mut m) = Manifest::load(&ctx.paths.manifest()).ok().flatten() else {
-		return ctx.finish(Err(Msg::new("not_installed", "ii-windows isn't installed by this setup")), false);
+		return ctx.finish(Err(Msg::new("not_installed", "Riceport isn't installed by this setup")), false);
 	};
 	let tools: Vec<String> = m
 		.items
@@ -2265,10 +2296,10 @@ pub fn uninstall(ctx: &mut Ctx, run: &RunOptions) -> bool {
 	}
 	plan.extend(["ii_data", "files"]);
 	ctx.plan(&plan);
-	let log_path = ctx.paths.temp.join(format!("ii-windows-uninstall-{}.log", log::stamp()));
+	let log_path = ctx.paths.temp.join(format!("riceport-uninstall-{}.log", log::stamp()));
 	ctx.log.open(&log_path);
-	ctx.info(format!("ii-windows setup {} - uninstall {} ({:?})", ctx.setup_version, m.version, run));
-	let backup_root = ctx.paths.temp.join(format!("ii-windows-uninstall-backup-{}", log::stamp()));
+	ctx.info(format!("Riceport setup {} - uninstall {} ({:?})", ctx.setup_version, m.version, run));
+	let backup_root = ctx.paths.temp.join(format!("riceport-uninstall-backup-{}", log::stamp()));
 
 	let result = (|| -> R<()> {
 		stop_ii(ctx, Some(&m));
@@ -2437,24 +2468,16 @@ pub fn uninstall(ctx: &mut Ctx, run: &RunOptions) -> bool {
 		ctx.begin("ii_data");
 		let _ = win::delete_tree(win::QUICKSHELL_APPBARS_KEY);
 		let user_state = ctx.paths.user_state();
-		let mut dirs = ctx.paths.quickshell_dirs();
-		if !run.delete_user_data {
-			let state = ctx.paths.quickshell.join("State");
-			dirs.retain(|d| *d != state);
-			if let Ok(rd) = std::fs::read_dir(&state) {
-				dirs.extend(rd.flatten().map(|e| e.path()).filter(|p| *p != user_state));
-			}
-		}
-		dirs.push(ctx.paths.ii_temp());
-		dirs.push(ctx.paths.quickshell.join("ii.new"));
-		dirs.push(ctx.paths.quickshell.join("ii.old"));
-		dirs.push(ctx.paths.generic_cache().join("quickshell"));
-		let pre = m.pre_install.clone().unwrap_or_default();
-		if pre.thumbnails_existed == Some(false) {
-			dirs.push(ctx.paths.generic_cache().join("thumbnails"));
-		}
+		let mut dirs = ctx.paths.program_dirs();
 		if run.delete_user_data {
-			dirs.push(ctx.paths.settings.clone());
+			dirs.extend(ctx.paths.user_data());
+			dirs.push(ctx.paths.root.join("backups"));
+		} else if let Ok(rd) = std::fs::read_dir(ctx.paths.state_dir()) {
+			dirs.extend(
+				rd.flatten()
+					.map(|e| e.path())
+					.filter(|p| *p != user_state && p.file_name().is_none_or(|n| n != "lock-password")),
+			);
 		}
 		let mut failed = false;
 		for d in &dirs {
@@ -2467,14 +2490,6 @@ pub fn uninstall(ctx: &mut Ctx, run: &RunOptions) -> bool {
 					}
 				}
 			}
-		}
-		if std::fs::read_dir(&ctx.paths.quickshell).is_ok_and(|mut rd| rd.next().is_none()) {
-			let _ = std::fs::remove_dir(&ctx.paths.quickshell);
-		}
-		if pre.generic_cache_existed == Some(false)
-			&& std::fs::read_dir(ctx.paths.generic_cache()).is_ok_and(|mut rd| rd.next().is_none())
-		{
-			let _ = std::fs::remove_dir(ctx.paths.generic_cache());
 		}
 		if run.delete_user_data {
 			match win::delete_generic_credential(crate::CREDENTIAL_TARGET) {
@@ -2491,17 +2506,17 @@ pub fn uninstall(ctx: &mut Ctx, run: &RunOptions) -> bool {
 				}
 			}
 		}
-		if !run.delete_user_data && (ctx.paths.settings.exists() || user_state.exists()) {
+		if !run.delete_user_data && (ctx.paths.rices.exists() || user_state.exists()) {
 			ctx.note(
 				Msg::new(
 					"user_data_kept",
 					format!(
 						"Your settings were kept in {} and your notes, to-dos and AI chats in {}",
-						ctx.paths.settings.display(),
+						ctx.paths.root.display(),
 						user_state.display()
 					),
 				)
-				.with("path", ctx.paths.settings.display().to_string())
+				.with("path", ctx.paths.root.display().to_string())
 				.with("state", user_state.display().to_string()),
 			);
 		}
@@ -2531,6 +2546,9 @@ pub fn uninstall(ctx: &mut Ctx, run: &RunOptions) -> bool {
 			if let Err(e) = win::delete_tree(&rel) {
 				ctx.warn("files", io_msg("remove_failed", &key, e));
 			}
+		}
+		if std::fs::read_dir(&ctx.paths.root).is_ok_and(|mut rd| rd.next().is_none()) {
+			let _ = std::fs::remove_dir(&ctx.paths.root);
 		}
 		ctx.done("files");
 		ctx.note(

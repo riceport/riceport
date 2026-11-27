@@ -1,8 +1,8 @@
 use serde::{Deserialize, Deserializer, Serialize};
 
-pub const TASK_PREFIX: &str = "illogical-impulse";
-pub const TASK_DESCRIPTION: &str = "Starts illogical-impulse (ii-windows) when you sign in.";
-pub const SHELL_ARGS: &str = "-n -c ii";
+pub const TASK_PREFIX: &str = "Riceport";
+pub const TASK_DESCRIPTION: &str = "Starts Riceport when you sign in.";
+pub const SHELL_ARGS: &str = "-n -c shell";
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -169,7 +169,7 @@ mod tests {
 		assert_eq!(user_id("", "rafab", sid), "rafab");
 		assert_eq!(user_id("PC", "", sid), sid);
 		assert_eq!(user_id("", "  ", sid), sid);
-		assert_eq!(task_name(sid), "illogical-impulse-S-1-5-21-1-2-3-1001");
+		assert_eq!(task_name(sid), "Riceport-S-1-5-21-1-2-3-1001");
 	}
 
 	#[test]
@@ -183,8 +183,8 @@ mod tests {
 			r#""C:\Users\João Silva\AppData\Local\ii-windows\qsw.exe""#
 		);
 		assert_eq!(task_command(r#""C:\a b\qsw.exe""#), r#""C:\a b\qsw.exe""#);
-		assert_eq!(run_command(r"C:\a b\qsw.exe"), r#""C:\a b\qsw.exe" -n -c ii"#);
-		assert_eq!(run_command(r"C:\ab\qsw.exe"), r#""C:\ab\qsw.exe" -n -c ii"#);
+		assert_eq!(run_command(r"C:\a b\qsw.exe"), r#""C:\a b\qsw.exe" -n -c shell"#);
+		assert_eq!(run_command(r"C:\ab\qsw.exe"), r#""C:\ab\qsw.exe" -n -c shell"#);
 	}
 
 	#[test]
@@ -200,7 +200,7 @@ mod tests {
 		assert!(xml.ends_with("</Task>"));
 		assert_eq!(between(&xml, "<UserId>", "</UserId>"), vec![r"PC\rafab", r"PC\rafab"]);
 		assert_eq!(between(&xml, "<Command>", "</Command>"), vec![r"C:\Users\rafab\AppData\Local\ii-windows\qsw.exe"]);
-		assert_eq!(between(&xml, "<Arguments>", "</Arguments>"), vec!["-n -c ii"]);
+		assert_eq!(between(&xml, "<Arguments>", "</Arguments>"), vec!["-n -c shell"]);
 		assert_eq!(
 			between(&xml, "<WorkingDirectory>", "</WorkingDirectory>"),
 			vec![r"C:\Users\rafab\AppData\Local\ii-windows"]
@@ -216,7 +216,7 @@ mod tests {
 			"<Priority>4</Priority>",
 			"<Actions Context=\"Author\">",
 			"<Principal id=\"Author\">",
-			"<Description>Starts illogical-impulse (ii-windows) when you sign in.</Description>",
+			"<Description>Starts Riceport when you sign in.</Description>",
 		] {
 			assert!(xml.contains(part), "missing {part}");
 		}

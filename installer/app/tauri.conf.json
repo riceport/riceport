@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "ii-windows",
-  "mainBinaryName": "ii-windows-setup",
-  "identifier": "io.github.nunreasonable.ii-windows-setup",
+  "productName": "Riceport",
+  "mainBinaryName": "riceport-setup",
+  "identifier": "io.github.riceport.setup",
   "build": { "frontendDist": "../ui" },
   "app": {
     "withGlobalTauri": true,
@@ -14,8 +14,8 @@
   "bundle": {
     "active": false,
     "icon": ["icons/icon.ico", "icons/icon.png"],
-    "publisher": "nunreasonable",
-    "shortDescription": "Installs illogical-impulse (ii-windows) for the current user",
-    "copyright": "ii-windows contributors"
+    "publisher": "Riceport",
+    "shortDescription": "Installs Riceport for the current user",
+    "copyright": "Riceport and Illogical Windows contributors"
   }
 }

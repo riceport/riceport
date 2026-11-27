@@ -17,6 +17,7 @@ pub struct Options {
 	pub exec_policy: bool,
 	pub ffmpeg: bool,
 	pub visual_style: String,
+	pub tiling_layout: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -147,7 +148,7 @@ impl Manifest {
 	pub fn new(install_dir: &Path) -> Manifest {
 		Manifest {
 			schema: SCHEMA,
-			product: "ii-windows".into(),
+			product: "Riceport".into(),
 			state: "installing".into(),
 			install_dir: install_dir.to_path_buf(),
 			..Default::default()
