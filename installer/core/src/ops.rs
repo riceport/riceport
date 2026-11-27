@@ -368,8 +368,8 @@ pub fn preflight(paths: &Paths, action: Action, needed: u64, terminal: bool, ffm
 	} else if build >= 19041 {
 		checks.push(check(
 			"windows",
-			"ok",
-			Msg::new("win10_ok", format!("Windows 10 {display} (build {build})"))
+			"warn",
+			Msg::new("win10_unsupported", format!("Windows 10 {display} (build {build}) is unsupported. Riceport supports Windows 11 only."))
 				.with("build", build.to_string())
 				.with("display", display.clone()),
 		));
@@ -380,7 +380,7 @@ pub fn preflight(paths: &Paths, action: Action, needed: u64, terminal: bool, ffm
 			Msg::new(
 				"win_too_old",
 				format!(
-					"Windows build {build}: Riceport needs Windows 10 version 2004 (build 19041) or newer (22H2, build 19045, recommended), or Windows 11"
+					"Windows build {build} is unsupported. Riceport supports Windows 11 only."
 				),
 			)
 			.with("build", build.to_string()),

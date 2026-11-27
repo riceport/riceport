@@ -4,7 +4,7 @@
 
 <h1 align="center">Riceport</h1>
 
-<p align="center"><b>Linux rices, faithfully ported to Windows 10 and 11.</b></p>
+<p align="center"><b>Linux rices, faithfully ported to Windows 11.</b></p>
 
 <p align="center">
   <img src="https://img.shields.io/github/stars/riceport/riceport?style=flat-square&logo=github&label=stars&color=F2BCD8&labelColor=5635B5" alt="Stars">
@@ -14,6 +14,9 @@
 </p>
 
 ---
+
+> [!IMPORTANT]
+> **Windows 11 only.**
 
 Most Windows "rices" copy how a Linux desktop **looks**. Riceport brings the desktop itself: the same [Quickshell](https://quickshell.outfoxxed.me) shell that runs on Linux, running natively on Windows, with a window manager that behaves like Hyprland's.
 

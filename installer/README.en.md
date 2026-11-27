@@ -2,8 +2,8 @@
 
 **illogical-impulse** (ii) is end-4's desktop shell for Hyprland on Linux: a bar, sidebars, an
 overview, a launcher, notifications and Material You colors taken from your wallpaper.
-**ii-windows** is an unofficial port of it to Windows 10 and 11, running on a Windows build of
-Quickshell. It is experimental: expect rough edges.
+**Riceport** is an unofficial port of it to Windows, running on a Windows build of Quickshell.
+**Riceport supports Windows 11 only.**
 
 This page lists what this setup changes on your computer and what ii changes while it runs.
 Everything is installed for your Windows user only; no administrator permission is needed,
@@ -74,12 +74,8 @@ light or dark mode, the accent color and whether the taskbar hides automatically
   - the *JetBrainsMono Nerd Font* is installed for your user (copied to
     `%LOCALAPPDATA%\Microsoft\Windows\Fonts` and registered under `HKCU`); font files you
     already have are left alone;
-  - on Windows 10, if winget (App Installer) isn't there yet, a toggle in this option (on by
-    default when installing, off for an update or a repair) downloads it and installs it first:
-    see *winget* under "Windows 10" below;
   - *Oh My Posh*, *Starship* and *eza* are installed with `winget install --scope user`, unless
-    they are already there; on Windows 10, *Windows Terminal* is installed the same way if it
-    isn't already there (Windows 11 already has it, so nothing happens there). winget runs with
+    they are already there. winget runs with
     `--accept-package-agreements` and `--accept-source-agreements`, which means this setup
     accepts those packages' licenses and the winget source terms for you. Only the tools this
     setup installed are remembered for uninstall;
@@ -108,8 +104,7 @@ light or dark mode, the accent color and whether the taskbar hides automatically
   own native screen recorder; this is a fallback it can use instead, and the `ffmpeg` command is
   handy to have on its own. It is a separate option from *Terminal setup* (it doesn't need that
   option on), but it still needs winget: without it, this is skipped the same way the terminal
-  tools are, and on Windows 10 the same winget-bootstrap toggle (see *winget* under "Windows 10"
-  below) installs winget for this too, if either option needs it. Gyan.FFmpeg is a `zip`/portable
+  tools are. Gyan.FFmpeg is a `zip`/portable
   package with no declared install scope, so winget installs it per user, same as Oh My Posh,
   Starship and eza above (with the same `--accept-package-agreements`/`--accept-source-agreements`).
   Uninstall removes it only if this setup installed it, the same as PowerShell 7.
@@ -258,8 +253,7 @@ versions before the scheduled task did) moves to the scheduled task.
 - This setup and ii's programs are **not signed**. Windows SmartScreen may say "Windows
   protected your PC"; *More info → Run anyway* starts it. Do that only if you got it from the
   link below.
-- You need Windows 10 version 2004 or newer (build 19041; 22H2, build 19045, recommended) or
-  Windows 11 (build 22000 or newer). winget (App Installer) is needed for the terminal tools and
+- Riceport supports Windows 11 only. winget (App Installer) is needed for the terminal tools and
   for FFmpeg.
 - Every time it opens, the setup looks for the latest release on GitHub. If the setup itself is
   older, it downloads the newer setup from that release, checks it against the SHA-256 GitHub
@@ -276,53 +270,6 @@ versions before the scheduled task did) moves to the scheduled task.
   OneDrive and OneDrive was later removed, Windows keeps the folder pointing there but every
   access to it fails; the setup shows a warning explaining which folder is affected and how to
   point it back to its default location.
-
-## Windows 10
-
-ii-windows also installs on Windows 10 version 2004 or newer (build 19041; 22H2, build 19045,
-recommended), next to Windows 11. A few things work differently there:
-
-- Below build 19041, the setup refuses to install: a check on the options page blocks it with a
-  message saying it needs Windows 10 version 2004 or newer, 22H2 recommended, or Windows 11. From
-  19041 up, the check passes and labels the system "Windows 10" with its version and build; from
-  build 22000 up it's labelled "Windows 11", same as before.
-- The setup needs the **Microsoft Edge WebView2 Runtime** to show its window at all. Windows 11
-  always has it; if it's missing on Windows 10, the setup shows a message box, before anything
-  else, offering to open Microsoft's WebView2 download page, then closes.
-- **winget** (App Installer) isn't built into Windows 10 either; it usually arrives later through
-  the Microsoft Store. If *Terminal setup* or *Install FFmpeg* is on and winget can't be found,
-  this setup can install it first, before the terminal tools and FFmpeg below: a toggle shown
-  next to those options (on by default when installing; off when updating or repairing, so an
-  update never adds winget you didn't ask for) downloads the App Installer package and its dependencies
-  (about 300 MB together) from the latest release of
-  [microsoft/winget-cli](https://github.com/microsoft/winget-cli) on GitHub, and installs it for
-  your user through Windows' `PackageManager` (the API behind `Add-AppxPackage`, called directly,
-  without PowerShell) - no administrator permission. Some winget-cli releases
-  publish the msixbundle's SHA-256 next to it; when that's there, it's checked before installing,
-  and this setup says so; when it isn't, this setup doesn't invent a check of its own, since
-  Windows checks the package's own Microsoft signature on install anyway. Turning the toggle off
-  skips this (same as before: the terminal tools and FFmpeg are skipped too). Uninstall removes
-  it the same way, only if this setup installed it. A failed download or install
-  here is a warning, not a failed setup: the terminal tools and FFmpeg are then skipped exactly
-  as they are when winget was never found.
-- **Windows Terminal** isn't built into Windows 10. If the *Terminal setup* option is on and
-  `wt.exe` can't be found (and winget doesn't already list it installed), this setup installs it
-  with `winget install --scope user Microsoft.WindowsTerminal`, the same way as Oh My Posh,
-  Starship and eza; uninstall removes it only if this setup installed it. On Windows 11, where
-  it's normally already there, this does nothing.
-
-ii itself also differs a little on Windows 10:
-
-- **Taskbar:** Windows 10 lets the taskbar sit on any edge of the screen. The hover-only taskbar
-  follows it: it shows up when the pointer touches the edge the taskbar is on.
-- **Virtual desktops:** Windows 10 gives ii no direct way to create or remove desktops. Going to a
-  workspace that doesn't exist yet creates the desktop by pressing *Ctrl+Win+D* for you, as you
-  would by hand, and ii can't remove desktops there.
-- **Blur behind panels** uses Windows 10's older blur effect, whose rounded corners are a bit
-  jagged.
-- **Terminal:** the terminal shortcuts open Windows Terminal, or Windows PowerShell where Windows
-  Terminal isn't installed. Without winget (App Installer, which not every Windows 10 has), the
-  terminal tools, Windows Terminal, PowerShell 7 and FFmpeg can't be installed and are skipped.
 
 ## Source code and licenses
 

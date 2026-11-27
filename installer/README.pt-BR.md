@@ -2,8 +2,8 @@
 
 O **illogical-impulse** (ii) é o shell de desktop do end-4 para o Hyprland no Linux: barra,
 painéis laterais, visão geral, lançador, notificações e cores Material You tiradas do papel de
-parede. O **ii-windows** é um port não oficial dele para o Windows 10 e 11, rodando numa versão
-do Quickshell para Windows. É experimental: espere arestas.
+parede. O **Riceport** é um port não oficial dele para o Windows, rodando numa versão do
+Quickshell para Windows. **O Riceport é compatível apenas com o Windows 11.**
 
 Esta página lista o que este instalador muda no seu computador e o que o ii muda enquanto
 roda. Tudo é instalado só para o seu usuário do Windows; não é preciso permissão de
@@ -80,12 +80,8 @@ tarefas se oculta automaticamente.
   - a fonte *JetBrainsMono Nerd Font* é instalada para o seu usuário (copiada para
     `%LOCALAPPDATA%\Microsoft\Windows\Fonts` e registrada em `HKCU`); arquivos de fonte que você
     já tem não são mexidos;
-  - no Windows 10, se o winget (Instalador de Aplicativo) ainda não estiver lá, uma opção dentro
-    desta (ligada por padrão na instalação, desligada na atualização e no reparo) baixa e o
-    instala primeiro: veja *winget* em "Windows 10" abaixo;
   - o *Oh My Posh*, o *Starship* e o *eza* são instalados com `winget install --scope user`, a
-    não ser que já estejam lá; no Windows 10, o *Windows Terminal* é instalado do mesmo jeito se
-    ele ainda não estiver lá (no Windows 11 ele já está, então nada acontece lá). O winget roda
+    não ser que já estejam lá. O winget roda
     com `--accept-package-agreements` e `--accept-source-agreements`, ou seja, este instalador
     aceita por você as licenças desses pacotes e os termos da fonte do winget. Só as ferramentas
     que este instalador instalou são lembradas para a desinstalação;
@@ -115,9 +111,7 @@ tarefas se oculta automaticamente.
   ganhar o próprio gravador de tela nativo; esta opção é um gravador alternativo que ele pode usar
   no lugar, e o comando `ffmpeg` também é útil por conta própria. É uma opção separada da
   *Configuração do terminal* (não precisa dela ligada), mas ainda precisa do winget: sem ele, esta
-  opção é pulada do mesmo jeito que as ferramentas de terminal, e no Windows 10 a mesma opção de
-  instalar o winget primeiro (veja *winget* em "Windows 10" abaixo) o instala para esta opção
-  também, se qualquer uma das duas precisar. O Gyan.FFmpeg é um pacote `zip`/portátil sem escopo
+  opção é pulada do mesmo jeito que as ferramentas de terminal. O Gyan.FFmpeg é um pacote `zip`/portátil sem escopo
   de instalação declarado, então o winget o instala por usuário, do mesmo jeito que o Oh My Posh,
   o Starship e o eza acima (com os mesmos `--accept-package-agreements`/`--accept-source-agreements`).
   A desinstalação o remove só se foi este instalador que o instalou, assim como o PowerShell 7.
@@ -274,8 +268,7 @@ lista "Run" (o que as versões de antes da tarefa agendada faziam) passa para a 
 - Este instalador e os programas do ii **não são assinados**. O SmartScreen do Windows pode dizer
   "O Windows protegeu o computador"; *Mais informações → Executar assim mesmo* abre. Faça isso só
   se você o baixou do link abaixo.
-- É preciso o Windows 10 versão 2004 ou mais nova (build 19041; 22H2, build 19045, recomendada)
-  ou o Windows 11 (build 22000 ou mais nova). O winget (Instalador de Aplicativo) é necessário
+- O Riceport é compatível apenas com o Windows 11. O winget (Instalador de Aplicativo) é necessário
   para as ferramentas de terminal e para o FFmpeg.
 - Toda vez que abre, o instalador procura o último release no GitHub. Se ele mesmo for mais
   velho, baixa o instalador mais novo desse release, confere com o SHA-256 que o GitHub publica
@@ -292,59 +285,6 @@ lista "Run" (o que as versões de antes da tarefa agendada faziam) passa para a 
   redirecionada para dentro do OneDrive e o OneDrive foi removido depois, o Windows continua
   apontando a pasta para lá, mas todo acesso falha; o instalador mostra um aviso explicando qual
   pasta foi afetada e como voltar a apontá-la para o local padrão.
-
-## Windows 10
-
-O ii-windows também instala no Windows 10 versão 2004 ou mais nova (build 19041; 22H2, build
-19045, recomendada), ao lado do Windows 11. Algumas coisas funcionam diferente lá:
-
-- Abaixo da build 19041, o instalador se recusa a instalar: uma verificação na página de opções
-  bloqueia, com uma mensagem dizendo que é preciso o Windows 10 versão 2004 ou mais nova, 22H2
-  recomendada, ou o Windows 11. Da 19041 para cima, a verificação passa e identifica o sistema
-  como "Windows 10" com a versão e a build dele; da build 22000 para cima ele é identificado como
-  "Windows 11", como antes.
-- O instalador precisa do **Microsoft Edge WebView2 Runtime** para conseguir mostrar a janela
-  dele. O Windows 11 sempre tem; se estiver faltando no Windows 10, o instalador mostra uma
-  caixa de mensagem, antes de qualquer outra coisa, oferecendo abrir a página de download do
-  WebView2 da Microsoft, e depois fecha.
-- O **winget** (Instalador de Aplicativo) também não vem com o Windows 10; ele costuma chegar
-  depois, pela Microsoft Store. Se a *Configuração do terminal* ou o *Instalar o FFmpeg*
-  estiverem ligados e o winget não for encontrado, este instalador pode instalá-lo primeiro,
-  antes das ferramentas de terminal e do FFmpeg abaixo: uma opção mostrada ao lado dessas (ligada
-  por padrão na instalação; desligada na atualização e no reparo, para uma atualização nunca
-  trazer um winget que você não pediu) baixa o pacote do Instalador de Aplicativo e as dependências dele (cerca de 300 MB
-  juntos) da versão mais nova do [microsoft/winget-cli](https://github.com/microsoft/winget-cli)
-  no GitHub, e o instala para o seu usuário pelo `PackageManager` do Windows (a API por trás do
-  `Add-AppxPackage`, chamada direto, sem PowerShell) - sem precisar de permissão de
-  administrador. Algumas versões do winget-cli publicam o SHA-256 do msixbundle ao lado dele;
-  quando isso existe, é conferido antes de instalar, e este instalador avisa; quando não existe,
-  este instalador não inventa uma verificação própria, já que o Windows confere a assinatura da
-  Microsoft do pacote ao instalar, de qualquer jeito. Desligar essa opção pula essa etapa (como
-  antes: as ferramentas de terminal e o FFmpeg também são pulados). A desinstalação o remove do
-  mesmo jeito, só se foi este instalador que o instalou. Um download ou instalação que
-  falhe aqui é um aviso, não um instalador que falhou: as ferramentas de terminal e o FFmpeg são
-  então pulados, exatamente como quando o winget nunca foi encontrado.
-- O **Windows Terminal** não vem com o Windows 10. Se a opção *Configuração do terminal* estiver
-  ligada e o `wt.exe` não for encontrado (e o winget também não listar ele como instalado), este
-  instalador o instala com `winget install --scope user Microsoft.WindowsTerminal`, do mesmo
-  jeito que o Oh My Posh, o Starship e o eza; a desinstalação só o remove se foi este instalador
-  que o instalou. No Windows 11, onde ele normalmente já está lá, isso não faz nada.
-
-O próprio ii também muda um pouco no Windows 10:
-
-- **Barra de tarefas:** no Windows 10 a barra de tarefas pode ficar em qualquer borda da tela. A
-  barra que só aparece com o ponteiro acompanha: ela aparece quando o ponteiro encosta na borda
-  em que ela está.
-- **Áreas de trabalho virtuais:** o Windows 10 não dá ao ii um jeito direto de criar ou remover
-  áreas de trabalho. Ir para um workspace que ainda não existe cria a área de trabalho
-  apertando *Ctrl+Win+D* por você, como você faria à mão, e o ii não consegue remover áreas de
-  trabalho lá.
-- **O desfoque atrás dos painéis** usa o efeito de desfoque mais antigo do Windows 10, com os
-  cantos arredondados um pouco serrilhados.
-- **Terminal:** os atalhos de terminal abrem o Windows Terminal, ou o Windows PowerShell onde o
-  Windows Terminal não está instalado. Sem o winget (Instalador de Aplicativo, que nem todo
-  Windows 10 tem), as ferramentas de terminal, o Windows Terminal, o PowerShell 7 e o FFmpeg não
-  podem ser instalados e são pulados.
 
 ## Código-fonte e licenças
 
