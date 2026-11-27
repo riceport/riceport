@@ -74,7 +74,6 @@ svg .fill { fill: currentColor; stroke: none; }
 }
 .titlebar-logo { width: 22px; height: 22px; }
 .titlebar-title { font-weight: 500; font-size: 13px; color: var(--on-surface-variant); letter-spacing: 0.2px; }
-.titlebar-release { margin-left: 10px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--on-primary-container); background: var(--primary-container); white-space: nowrap; }
 .titlebar-spacer { flex: 1; align-self: stretch; }
 .lang-toggle {
 	display: flex;
@@ -797,7 +796,6 @@ html, body {
 .titlebar { height: 52px; padding: 0 8px 0 18px; gap: 12px; }
 .titlebar-logo { width: 24px; height: 24px; border-radius: 7px; }
 .titlebar-title { color: var(--on-surface); font-weight: 600; font-size: 13.5px; }
-.titlebar-release { display: none; }
 .titlebar-version { font-size: 12px; color: var(--outline); white-space: nowrap; }
 .titlebar-repo { font-size: 12px; margin-right: 6px; }
 
