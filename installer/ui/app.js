@@ -107,7 +107,12 @@
 		toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
 	}
 
-	const ORDER = ["welcome", "readme", "options", "progress", "done"];
+	const ORDER = ["welcome", "options", "progress", "done"];
+	function settleAfterFirstRender(name) {
+		if (S.page !== name) return;
+		if (S.animatedPage === name) document.querySelector(`.page[data-page="${name}"]`).classList.add("settled");
+		else S.animatedPage = name;
+	}
 
 	function showPage(name) {
 		const from = ORDER.indexOf(S.page);
@@ -121,6 +126,10 @@
 				p.classList.remove("active");
 				p.classList.add(back ? "leaving-back" : "leaving");
 			}
+		}
+		if (S.page !== name) {
+			for (const p of $$(".page")) p.classList.remove("settled");
+			S.animatedPage = "";
 		}
 		S.page = name;
 		$$("#stepper li").forEach((li) => {
@@ -162,6 +171,7 @@
 	}
 
 	function renderWelcome() {
+		settleAfterFirstRender("welcome");
 		const chips = [];
 		if (info.installed) chips.push(`<span class="chip ok">${icon("ok")}${esc(t("chip_installed", { v: info.installed.version }))}</span>`);
 		else chips.push(`<span class="chip">${esc(t("chip_not_installed"))}</span>`);
@@ -228,21 +238,13 @@
 	const STYLES = [
 		{ id: "ii", img: "img/style-ii.webp" },
 		{ id: "end4pc", img: "img/style-end4pc.webp" },
-		{ id: "nabyscape", img: "img/style-nabyscape.webp" },
-		{ id: "sekaipop", img: "img/style-sekaipop.webp" },
-		{ id: "mainel", img: "img/style-mainel.webp" },
-		{ id: "tinta", img: "img/style-tinta.webp" },
-		{ id: "caractere", img: "img/style-caractere.webp" },
-		{ id: "riso", img: "img/style-riso.webp" },
-		{ id: "quadrinho", img: "img/style-quadrinho.webp" },
-		{ id: "aquario", img: "img/style-aquario.webp" },
-		{ id: "aparelho", img: "img/style-aparelho.webp" },
 	];
 
 	function defaultOpts() {
-		const o = info.installed ? { ...info.installed.options } : { autostart: true, autostart_method: "task", terminal: true, pwsh7: false, exec_policy: false, ffmpeg: false };
+		const o = info.installed ? { ...info.installed.options } : { autostart: true, autostart_method: "task", terminal: false, pwsh7: false, exec_policy: false, ffmpeg: false };
 		o.autostart_method = o.autostart_method === "run" ? "run" : "task";
 		o.visual_style = info.current_style || (STYLES.some((s) => s.id === o.visual_style) ? o.visual_style : "ii");
+		o.tiling_layout = info.current_layout || (LAYOUTS.includes(o.tiling_layout) ? o.tiling_layout : "dwindle");
 		return o;
 	}
 
@@ -256,6 +258,27 @@
 			</button>`;
 		}).join("");
 		return `<div class="card"><div class="card-title">${esc(t("card_style"))}</div><div class="style-grid" role="radiogroup">${items}</div><div class="style-note">${esc(t("style_note"))}</div></div>`;
+	}
+
+	const LAYOUTS = ["dwindle", "master", "scrolling"];
+
+	function layoutCard(o) {
+		const items = LAYOUTS.map((l) => {
+			const on = o.tiling_layout === l;
+			const img = `img/layout-${l}.webp`;
+			return `<button type="button" class="layout-opt${on ? " selected" : ""}" data-layout="${l}" role="radio" aria-checked="${on}">
+				<span class="style-shot"><img src="${img}" alt="${esc(t(`layout_${l}`))}" draggable="false"><span class="style-zoom" data-zoom="${img}" title="${esc(t("style_zoom"))}">${icon("expand")}</span></span>
+				<span class="layout-name">${esc(t(`layout_${l}`))}<span class="style-check">${icon("check")}</span></span>
+				<span class="style-sub">${esc(t(`layout_${l}_desc`))}</span>
+			</button>`;
+		}).join("");
+		return `<div class="card"><div class="card-title">${esc(t("card_layout"))}</div><div class="layout-grid" role="radiogroup">${items}</div></div>`;
+	}
+
+	function aboutCard() {
+		const lines = ["about_1", "about_2", "about_3", "about_4"].map((k) => `<li>${esc(t(k))}</li>`).join("");
+		return `<div class="card"><div class="card-title">${esc(t("card_about"))}</div><ul class="about-list">${lines}</ul>
+			<button type="button" class="link" data-url="https://github.com/riceport/riceport/blob/main/installer/README.en.md">${esc(t("about_details"))} ↗</button></div>`;
 	}
 
 	function openZoom(src) {
@@ -405,6 +428,7 @@
 	}
 
 	function renderOptions() {
+		settleAfterFirstRender("options");
 		const a = S.action;
 		const head = $("#options-icon");
 		head.innerHTML = icon(a);
@@ -419,10 +443,13 @@
 			if (!S.opts) S.opts = defaultOpts();
 			const o = S.opts;
 			html += previewCard(a);
+			html += styleCard(o);
+			html += layoutCard(o);
+			html += aboutCard();
 			html += defenderCard(false);
+			html += `<details class="more"><summary>${esc(t("card_more"))}</summary>`;
 			html += channelCard(a);
 			html += sourceCard(a);
-			html += styleCard(o);
 			const pwshPresent = pf && pf.pwsh;
 			const policyEff = pf && pf.exec_policy_effective;
 			const policyAllowed = policyEff && /^(RemoteSigned|Unrestricted|Bypass)$/i.test(policyEff);
@@ -454,7 +481,7 @@
 				${switchRow("ffmpeg", "box", t("o_ffmpeg"), esc(t("o_ffmpeg_desc")), o.ffmpeg, { disabled: !!ffmpegPresent, extra: ffmpegPresent ? esc(t("o_ffmpeg_present")) : ffmpegExtra, extraCls: ffmpegPresent ? "ok" : ffmpegExtraCls })}
 				${switchRow("exec_policy", "shield", t("o_policy"), esc(t("o_policy_desc")).replace("Set-ExecutionPolicy -Scope CurrentUser RemoteSigned", "<code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code>"), o.exec_policy, { disabled: policyDisabled, extra: policyExtra, extraCls: policyCls, caution: true })}
 				${switchRow("launch", "rocket", t("o_launch"), esc(t("o_launch_desc")), S.launch)}
-			</div>`;
+			</div></details>`;
 			html += checksCard(a);
 		} else if (a === "update") {
 			if (!S.opts) S.opts = defaultOpts();
@@ -576,7 +603,7 @@
 	}
 
 	function readmeNeeded() {
-		return S.action === "install";
+		return false;
 	}
 
 	async function leaveWelcome() {
@@ -798,11 +825,10 @@
 		$$(".lang-toggle button").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.lang)));
 		$$("[data-url]").forEach((b) => b.addEventListener("click", () => invoke("open_url", { url: b.dataset.url })));
 
+		document.addEventListener("error", (e) => {
+			if (e.target instanceof HTMLImageElement && e.target.closest(".layout-opt")) e.target.closest(".style-shot").remove();
+		}, true);
 		$("#actions").addEventListener("click", (e) => {
-			const card = e.target.closest(".action");
-			if (card && !card.disabled) selectAction(card.dataset.action);
-		});
-		$("#actions").addEventListener("dblclick", (e) => {
 			const card = e.target.closest(".action");
 			if (card && !card.disabled) { selectAction(card.dataset.action); leaveWelcome(); }
 		});
@@ -852,6 +878,12 @@
 			const style = e.target.closest("[data-style]");
 			if (style && S.opts && S.opts.visual_style !== style.dataset.style) {
 				S.opts.visual_style = style.dataset.style;
+				renderOptions();
+				return;
+			}
+			const layout = e.target.closest("[data-layout]");
+			if (layout && S.opts && S.opts.tiling_layout !== layout.dataset.layout) {
+				S.opts.tiling_layout = layout.dataset.layout;
 				renderOptions();
 			}
 		});
@@ -912,7 +944,7 @@
 	async function init() {
 		info = await invoke("info");
 		S.stable = !!info.stable;
-		lang = info.lang === "pt" ? "pt" : "en";
+		lang = "en";
 		applyStatic();
 		wire();
 		renderWelcome();
@@ -927,7 +959,9 @@
 		showPage("welcome");
 		requestAnimationFrame(() => invoke("ready"));
 		latestCheck = checkLatest();
-		if (page && actionAllowed(page)) {
+		if (!page && !info.installed) {
+			leaveWelcome();
+		} else if (page && actionAllowed(page)) {
 			await sleep(450);
 			leaveWelcome();
 		}

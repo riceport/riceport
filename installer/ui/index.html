@@ -3,38 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>illogical-impulse Setup</title>
+<title>Riceport Setup</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="app">
 	<header class="titlebar" data-tauri-drag-region>
 		<img class="titlebar-logo" src="logo.svg" alt="" data-tauri-drag-region>
-		<span class="titlebar-title" data-tauri-drag-region data-i18n="app_title">illogical-impulse Setup</span>
+		<span class="titlebar-title" data-tauri-drag-region data-i18n="app_title">Riceport Setup</span>
 		<span class="titlebar-release" id="release-name" data-tauri-drag-region hidden></span>
 		<span class="titlebar-spacer" data-tauri-drag-region></span>
-		<div class="lang-toggle" role="group" aria-label="Language">
-			<button type="button" data-lang="en">EN</button>
-			<button type="button" data-lang="pt">PT</button>
-		</div>
+		<span class="titlebar-version" id="setup-version" data-tauri-drag-region></span>
+		<button type="button" class="link titlebar-repo" data-url="https://github.com/riceport/riceport">GitHub ↗</button>
 		<button type="button" class="titlebar-btn" id="btn-min" aria-label="Minimize"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
 		<button type="button" class="titlebar-btn close" id="btn-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
 	</header>
 
 	<div class="body">
-		<nav class="rail" aria-label="Steps">
-			<ol class="stepper" id="stepper">
-				<li data-step="welcome"><span class="dot"></span><span class="label" data-i18n="rail_welcome"></span></li>
-				<li data-step="readme"><span class="dot"></span><span class="label" data-i18n="rail_readme"></span></li>
-				<li data-step="options"><span class="dot"></span><span class="label" data-i18n="rail_options"></span></li>
-				<li data-step="progress"><span class="dot"></span><span class="label" data-i18n="rail_progress"></span></li>
-				<li data-step="done"><span class="dot"></span><span class="label" data-i18n="rail_done"></span></li>
-			</ol>
-			<div class="rail-footer">
-				<div class="rail-version" id="setup-version"></div>
-				<button type="button" class="link" data-url="https://github.com/nunreasonable/ii-windows">nunreasonable/ii-windows ↗</button>
-			</div>
-		</nav>
 
 		<main class="stage" id="stage">
 
@@ -42,7 +27,7 @@
 				<div class="hero">
 					<div class="hero-logo"><div class="glow"></div><img src="logo.svg" alt=""></div>
 					<div class="hero-text">
-						<h1>illogical-impulse</h1>
+						<h1>Riceport</h1>
 						<p class="hero-sub" data-i18n="hero_sub"></p>
 						<div class="chips" id="welcome-chips"></div>
 					</div>
