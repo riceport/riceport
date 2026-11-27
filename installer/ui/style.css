@@ -63,6 +63,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 svg .fill { fill: currentColor; stroke: none; }
 
 #app { height: 100%; display: flex; flex-direction: column; }
+.os-notice { flex: none; margin: 0; padding: 8px 18px; background: var(--warn-container); color: var(--warn); }
 
 .titlebar {
 	height: 46px;

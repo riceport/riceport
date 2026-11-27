@@ -940,6 +940,7 @@
 
 	async function init() {
 		info = await invoke("info");
+		$("#windows-10-notice").hidden = !info.windows_10;
 		S.stable = !!info.stable;
 		lang = "en";
 		applyStatic();

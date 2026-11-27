@@ -135,12 +135,24 @@ pub fn native_machine() -> Option<u16> {
 	(ok && native != 0).then_some(native)
 }
 
+const WINDOWS_VERSION_KEY: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
+
 pub fn windows_build() -> (u32, String) {
-	let key = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+	let key = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(WINDOWS_VERSION_KEY);
 	let Ok(key) = key else { return (0, String::new()) };
 	let build: String = key.get_value("CurrentBuildNumber").unwrap_or_default();
 	let display: String = key.get_value("DisplayVersion").unwrap_or_default();
 	(build.trim().parse().unwrap_or(0), display)
+}
+
+pub fn is_windows_10() -> bool {
+	if !(10240..22000).contains(&windows_build().0) {
+		return false;
+	}
+	RegKey::predef(HKEY_LOCAL_MACHINE)
+		.open_subkey(WINDOWS_VERSION_KEY)
+		.and_then(|key| key.get_value::<String, _>("InstallationType"))
+		.is_ok_and(|installation_type| installation_type.eq_ignore_ascii_case("Client"))
 }
 
 pub fn ui_language_is_portuguese() -> bool {

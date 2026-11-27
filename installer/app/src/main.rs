@@ -132,6 +132,7 @@ struct OfflineInfo {
 #[derive(Serialize)]
 struct Info {
 	setup_version: String,
+	windows_10: bool,
 	lang: String,
 	readme_en: String,
 	readme_pt: String,
@@ -198,6 +199,7 @@ fn info(state: tauri::State<'_, AppState>) -> Info {
 	});
 	Info {
 		setup_version: SETUP_VERSION.into(),
+		windows_10: win::is_windows_10(),
 		lang: if state.lang_pt { "pt".into() } else { "en".into() },
 		readme_en: readme::to_html(README_EN),
 		readme_pt: readme::to_html(README_PT),
