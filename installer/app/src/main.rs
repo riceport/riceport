@@ -479,7 +479,25 @@ fn ready(window: tauri::WebviewWindow) {
 	let _ = window.set_focus();
 }
 
+fn elevated_helper_command() -> Option<i32> {
+	use iiw_setup_core::helper;
+	let args: Vec<String> = std::env::args().skip(1).collect();
+	let result = match args.first().map(String::as_str) {
+		Some(helper::INSTALL_ARG) if args.len() == 4 => {
+			helper::install(std::path::Path::new(&args[1]), &args[2], &args[3])
+		}
+		Some(helper::REMOVE_ARG) if args.len() == 2 => helper::remove(&args[1]),
+		Some(helper::INSTALL_ARG | helper::REMOVE_ARG) => Err("wrong arguments".into()),
+		_ => return None,
+	};
+	Some(if result.is_ok() { 0 } else { 1 })
+}
+
 fn main() {
+	if let Some(code) = elevated_helper_command() {
+		std::process::exit(code);
+	}
+
 	if !win::webview2_present() {
 		let pt = win::ui_language_is_portuguese();
 		let title = "Riceport Setup";

@@ -1908,11 +1908,69 @@ fn swap_in(ctx: &mut Ctx, pkg: &PackageInfo, wipe_on_failure: bool) -> R<()> {
 	}
 }
 
+fn install_helper(ctx: &mut Ctx) {
+	ctx.begin("helper");
+	let src = ctx.paths.install_dir.clone();
+	if !src.join(crate::helper::EXE).exists() || !src.join(crate::helper::DLL).exists() {
+		ctx.skip("helper", Msg::new("helper_missing", "this package has no window helper"));
+		return;
+	}
+	if !crate::helper::account_can_elevate() {
+		ctx.skip("helper", Msg::new("helper_not_admin", "this account isn't an administrator, so admin windows float"));
+		return;
+	}
+	let Some(account) = win::current_account() else {
+		ctx.warn("helper", Msg::new("helper_failed", "couldn't read this account"));
+		return;
+	};
+	if crate::helper::is_current(&src, &account.sid) {
+		ctx.skip("helper", Msg::new("helper_current", "already installed"));
+		return;
+	}
+	let src_text = src.display().to_string();
+	match crate::helper::run_elevated(&[crate::helper::INSTALL_ARG, &src_text, &account.user_id, &account.sid]) {
+		crate::helper::Elevated::Done(0) if crate::helper::is_current(&src, &account.sid) => {
+			ctx.done_with("helper", Msg::new("helper_installed", "Admin windows can be tiled"))
+		}
+		crate::helper::Elevated::Cancelled => ctx.warn(
+			"helper",
+			Msg::new("helper_declined", "Administrator permission was declined: admin windows float until you run setup again"),
+		),
+		crate::helper::Elevated::Done(code) => {
+			ctx.warn("helper", Msg::new("helper_failed", format!("the helper couldn't be set up (code {code})")))
+		}
+		crate::helper::Elevated::Failed(e) => ctx.warn("helper", Msg::new("helper_failed", e)),
+	}
+}
+
+fn remove_helper(ctx: &mut Ctx) {
+	ctx.begin("helper");
+	let Some(account) = win::current_account() else {
+		ctx.skip("helper", Msg::new("helper_absent", "not installed"));
+		return;
+	};
+	if !crate::helper::is_installed(&account.sid) {
+		ctx.skip("helper", Msg::new("helper_absent", "not installed"));
+		return;
+	}
+	match crate::helper::run_elevated(&[crate::helper::REMOVE_ARG, &account.sid]) {
+		crate::helper::Elevated::Done(0) => ctx.done_with("helper", Msg::new("helper_removed", "Removed from Program Files")),
+		crate::helper::Elevated::Cancelled => ctx.warn(
+			"helper",
+			Msg::new("helper_declined_remove", "Administrator permission was declined: Program Files\\Riceport stays"),
+		),
+		crate::helper::Elevated::Done(code) => {
+			ctx.warn("helper", Msg::new("helper_failed", format!("the helper couldn't be removed (code {code})")))
+		}
+		crate::helper::Elevated::Failed(e) => ctx.warn("helper", Msg::new("helper_failed", e)),
+	}
+}
 fn apply_integrations(ctx: &mut Ctx, m: &mut Manifest, mut opts: Options, install_winget: bool) {
 	shortcuts_and_entry(ctx, m);
 	save(ctx, m);
 	set_autostart(ctx, m);
 	save(ctx, m);
+	install_helper(ctx);
 	install_fonts(ctx, m);
 	if install_winget {
 		install_app_installer(ctx, m);
@@ -1934,7 +1992,7 @@ fn apply_integrations(ctx: &mut Ctx, m: &mut Manifest, mut opts: Options, instal
 }
 
 fn integration_steps(install_winget: bool) -> Vec<&'static str> {
-	let mut steps = vec!["shortcuts", "autostart", "fonts"];
+	let mut steps = vec!["shortcuts", "autostart", "helper", "fonts"];
 	if install_winget {
 		steps.push("winget");
 	}
@@ -2229,7 +2287,7 @@ pub fn uninstall(ctx: &mut Ctx, run: &RunOptions) -> bool {
 	let pwsh_ours = m.has_winget(crate::PWSH_WINGET_ID);
 	let ffmpeg_ours = m.has_winget(crate::FFMPEG_WINGET_ID);
 	let app_installer_ours = m.items.app_installer.is_some();
-	let mut plan = vec!["stop", "autostart", "shortcuts", "profiles"];
+	let mut plan = vec!["stop", "autostart", "helper", "shortcuts", "profiles"];
 	if m.items.exec_policy.as_ref().is_some_and(|c| c.changed) {
 		plan.push("exec_policy");
 	}
@@ -2254,6 +2312,7 @@ pub fn uninstall(ctx: &mut Ctx, run: &RunOptions) -> bool {
 
 		remove_autostart(ctx, &mut m);
 		save(ctx, &m);
+		remove_helper(ctx);
 
 		ctx.begin("shortcuts");
 		for s in std::mem::take(&mut m.items.shortcuts) {

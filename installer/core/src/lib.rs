@@ -1,6 +1,7 @@
 pub mod appinstaller;
 pub mod arch;
 pub mod fsops;
+pub mod helper;
 pub mod knownfolders;
 pub mod log;
 pub mod manifest;

@@ -108,7 +108,9 @@ jobs:
           cmake -S quickshell -B build/qs -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl \
             -DCMAKE_PREFIX_PATH="$QT_WIN" -DCLI11_INCLUDE_DIR="$CLI11_DIR/include" \
-            -DQS_PRODUCT_NAME=Riceport -DQS_WINDOWS_ROOT=Riceport -DQS_VERSION_FILE="$(cygpath -m "$PWD/VERSION")"
+            -DQS_PRODUCT_NAME=Riceport -DQS_COMPANY_NAME=Riceport -DQS_WINDOWS_ROOT=Riceport \
+            -DQS_AUTOSTART_NAME=Riceport "-DQS_AUTOSTART_DESCRIPTION=Starts Riceport when you sign in." "-DQS_AUTOSTART_ARGS=-n -c shell" \
+            -DQS_VERSION_FILE="$(cygpath -m "$PWD/VERSION")"
           cmake --build build/qs
 
       - name: Build the setup
@@ -327,12 +329,14 @@ jobs:
           cmake -S quickshell -B build/qs -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl \
             -DCMAKE_PREFIX_PATH="$QT_WIN" -DCLI11_INCLUDE_DIR="$CLI11_DIR/include" \
-            -DQS_PRODUCT_NAME=Riceport -DQS_WINDOWS_ROOT=Riceport -DQS_VERSION_FILE="$(cygpath -m "$PWD/VERSION")"
+            -DQS_PRODUCT_NAME=Riceport -DQS_COMPANY_NAME=Riceport -DQS_WINDOWS_ROOT=Riceport \
+            -DQS_AUTOSTART_NAME=Riceport "-DQS_AUTOSTART_DESCRIPTION=Starts Riceport when you sign in." "-DQS_AUTOSTART_ARGS=-n -c shell" \
+            -DQS_VERSION_FILE="$(cygpath -m "$PWD/VERSION")"
           cmake --build build/qs 2>&1 | tee build/qs-build.log
 
       - name: Check the architecture
         run: |
-          python - build/qs/qsw.exe build/qs/qs.exe <<'PY'
+          python - build/qs/qsw.exe build/qs/qs.exe build/qs/qs-window-helper.exe <<'PY'
           import struct, sys
           names = {0x8664: "x64", 0xAA64: "arm64"}
           bad = False
@@ -351,6 +355,7 @@ jobs:
           path: |
             build/qs/qsw.exe
             build/qs/qs.exe
+            build/qs/qs-window-helper.exe
             build/qs-build.log
           if-no-files-found: error
 

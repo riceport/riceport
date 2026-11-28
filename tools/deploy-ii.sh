@@ -14,6 +14,7 @@ FONTTOOLS="${FONTTOOLS:-uv run -q --with fonttools fonttools}"
 
 rm -rf "$D"
 "$IIW/tools/deploy.sh" "$D" "$QS_BUILD/qs.exe" "$QS_BUILD/qsw.exe" >/dev/null
+cp -f "$QS_BUILD/qs-window-helper.exe" "$D/qs-window-helper.exe"
 
 native_path() {
 	if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s\n' "$1"; fi

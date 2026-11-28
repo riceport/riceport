@@ -272,7 +272,7 @@
 	}
 
 	function aboutCard() {
-		const lines = ["about_1", "about_2", "about_5", "about_3", "about_4"].map((k) => `<li>${esc(t(k))}</li>`).join("");
+		const lines = ["about_1", "about_2", "about_6", "about_5", "about_3", "about_4"].map((k) => `<li>${esc(t(k))}</li>`).join("");
 		return `<div class="card"><div class="card-title">${esc(t("card_about"))}</div><ul class="about-list">${lines}</ul>
 			<button type="button" class="link" data-url="https://github.com/riceport/riceport/blob/main/installer/README.en.md">${esc(t("about_details"))} ↗</button></div>`;
 	}
