@@ -3,8 +3,8 @@ pub const END: &str = "# <<< illogical-impulse <<<";
 
 const BLOCK_LINES: [&str; 6] = [
 	BEGIN,
-	"# Loads illogical-impulse's terminal setup (prompt, colors, aliases). Remove this block, markers",
-	"# included, to turn it off; the ii installer removes it on uninstall.",
+	"# Loads your Riceport environment's terminal (prompt, colors, aliases). Remove this block, markers",
+	"# included, to turn it off; Riceport's setup removes it on uninstall.",
 	"$IiProfile = Join-Path $env:LOCALAPPDATA 'Riceport\\shell\\defaults\\windows\\terminal\\profile.ps1'",
 	"if (Test-Path -LiteralPath $IiProfile) { . $IiProfile }",
 	END,
@@ -145,10 +145,16 @@ pub fn has_block(file: &[u8]) -> bool {
 
 pub fn add_block(file: &[u8]) -> Result<Option<Vec<u8>>, EditError> {
 	let (enc, mut text) = decode(file)?;
-	if lines(&text).into_iter().any(|r| line_is(&text, r, BEGIN)) {
-		return Ok(None);
-	}
 	let nl = newline_of(&text);
+	if lines(&text).into_iter().any(|r| line_is(&text, r, BEGIN)) {
+		let current = block(nl);
+		if text.windows(current.len()).any(|w| w == current.as_bytes()) {
+			return Ok(None);
+		}
+		if let Some(stripped) = remove_block(file)? {
+			text = decode(&stripped)?.1;
+		}
+	}
 	if !trim_ascii(body(&text)).is_empty() {
 		if !text.ends_with(b"\n") {
 			text.extend_from_slice(nl.as_bytes());
@@ -232,13 +238,27 @@ mod tests {
 	#[test]
 	fn block_matches_the_vm_text() {
 		let expected = "# >>> illogical-impulse >>>\r\n\
-# Loads illogical-impulse's terminal setup (prompt, colors, aliases). Remove this block, markers\r\n\
-# included, to turn it off; the ii installer removes it on uninstall.\r\n\
+# Loads your Riceport environment's terminal (prompt, colors, aliases). Remove this block, markers\r\n\
+# included, to turn it off; Riceport's setup removes it on uninstall.\r\n\
 $IiProfile = Join-Path $env:LOCALAPPDATA 'Riceport\\shell\\defaults\\windows\\terminal\\profile.ps1'\r\n\
 if (Test-Path -LiteralPath $IiProfile) { . $IiProfile }\r\n\
 # <<< illogical-impulse <<<\r\n";
 		assert_eq!(block("\r\n"), expected);
 		assert!(block("\n").is_ascii());
+	}
+
+	#[test]
+	fn an_illogical_windows_block_is_replaced() {
+		let old = "Set-Alias g git\r\n\r\n# >>> illogical-impulse >>>\r\n\
+$IiProfile = Join-Path $env:LOCALAPPDATA 'quickshell\\ii\\defaults\\windows\\terminal\\profile.ps1'\r\n\
+if (Test-Path -LiteralPath $IiProfile) { . $IiProfile }\r\n\
+# <<< illogical-impulse <<<\r\n";
+		let added = String::from_utf8(add_block(old.as_bytes()).unwrap().unwrap()).unwrap();
+		assert!(added.starts_with("Set-Alias g git\r\n"));
+		assert!(!added.contains("quickshell\\ii"));
+		assert_eq!(added.matches(BEGIN).count(), 1);
+		assert!(added.ends_with(&block("\r\n")));
+		assert_eq!(add_block(added.as_bytes()).unwrap(), None);
 	}
 
 	#[test]
