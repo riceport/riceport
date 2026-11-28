@@ -336,7 +336,7 @@ jobs:
 
       - name: Check the architecture
         run: |
-          python - build/qs/qsw.exe build/qs/qs.exe build/qs/qs-window-helper.exe <<'PY'
+          python - build/qs/qsw.exe build/qs/qs.exe build/qs/qs-window-helper.exe build/qs/qs-window-park.dll <<'PY'
           import struct, sys
           names = {0x8664: "x64", 0xAA64: "arm64"}
           bad = False
@@ -356,6 +356,7 @@ jobs:
             build/qs/qsw.exe
             build/qs/qs.exe
             build/qs/qs-window-helper.exe
+            build/qs/qs-window-park.dll
             build/qs-build.log
           if-no-files-found: error
 
