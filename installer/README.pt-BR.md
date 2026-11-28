@@ -7,7 +7,7 @@ Quickshell para Windows. **O Riceport é compatível apenas com o Windows 11.**
 
 Esta página lista o que este instalador muda no seu computador e o que o ii muda enquanto
 roda. Tudo é instalado só para o seu usuário do Windows; não é preciso permissão de
-administrador, a não ser para o PowerShell 7 opcional.
+administrador, a não ser ao instalar o PowerShell 7.
 
 ## O que é instalado, e onde
 
@@ -45,82 +45,24 @@ desinstalação possa voltar a isso: o papel de parede (uma cópia da imagem fic
 `%LOCALAPPDATA%\ii-windows\restore`), o modo claro ou escuro, a cor de destaque e se a barra de
 tarefas se oculta automaticamente.
 
-## As opções
+## Escolhas da instalação
 
-- **Estilo visual**: *illogical-impulse* (o visual original do ii), *end4-pC* (o visual do fork
-  do pctrade), *NabyScape* (uma ilha preta no topo com a hora e o que está tocando, com a barra
-  de tarefas do Windows no lugar da barra do ii; trocar para outro estilo traz de volta a barra que
-  você tinha), *SekaiPop* (cada pílula e cartão um bloco contornado com sombra dura que afunda
-  quando apertado, em um de oito temas de cor), *Mainel* (o logo como sistema: vidraças com
-  acabamento jade), *Tinta* (tela de leitor de livros, sem animações, o mais leve), *Caractere*
-  (grade de caracteres de terminal), *Riso* (duas tintas de risografia fora de registro),
-  *Quadrinho* (página de mangá com balões de fala), *Aquário* (vidro líquido em que os níveis
-  enchem como água) ou *Aparelho* (alumínio, teclas e relógio de LCD). Todos têm as mesmas funções e opções; a escolha define alguns padrões da barra e
-  da barra lateral (números ou ícones dos apps nas áreas de trabalho, quais botões a barra mostra,
-  os controles rápidos) e qual layout da janela de configurações abre. O ii lembra o que você mudou em cada estilo e devolve quando você volta pra ele. Cada cartão tem uma imagem
-  de como fica. O instalador só grava `appearance.visualStyle` em
-  `%LOCALAPPDATA%\illogical-impulse\config.json` (criando o arquivo se ele ainda não existir e a
-  escolha não for a padrão); o ii aplica o resto na próxima vez que abrir. Dá para trocar quando
-  quiser em Configurações > Básico > Estilo. A atualização mostra a mesma escolha, já marcada com
-  o estilo que você usa agora.
-- **Iniciar com o Windows** (ligada por padrão): abre o ii quando você entra no Windows, de um
-  de dois jeitos (só um deles existe de cada vez, e Configurações > Sistema > Inicialização do ii
-  tem a mesma escolha):
-  - *Tarefa agendada (abre mais cedo)*, a padrão: uma tarefa na Biblioteca do Agendador de
-    Tarefas chamada `illogical-impulse-<o SID da sua conta>`, criada para o seu usuário sem
-    permissão de administrador, que abre o ii um ou dois segundos depois que você entra. A aba
-    Inicializar do Gerenciador de Tarefas não lista tarefas agendadas: desligue nas
-    Configurações do ii, ou aqui. Se o Windows não deixar o instalador criar a tarefa (por uma
-    política, por exemplo), ele usa a entrada no Registro abaixo e avisa.
-  - *Entrada de inicialização no Registro*: `illogical-impulse` na lista "Run" do seu usuário
-    (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`), que o Windows abre junto com os outros
-    apps de inicialização, uns 15 segundos depois que você entra. As versões anteriores sempre
-    usavam esta.
-- **Configuração do terminal** (ligada por padrão), a versão Windows do visual de terminal do ii:
-  - a fonte *JetBrainsMono Nerd Font* é instalada para o seu usuário (copiada para
-    `%LOCALAPPDATA%\Microsoft\Windows\Fonts` e registrada em `HKCU`); arquivos de fonte que você
-    já tem não são mexidos;
-  - o *Oh My Posh*, o *Starship* e o *eza* são instalados com `winget install --scope user`, a
-    não ser que já estejam lá. O winget roda
-    com `--accept-package-agreements` e `--accept-source-agreements`, ou seja, este instalador
-    aceita por você as licenças desses pacotes e os termos da fonte do winget. Só as ferramentas
-    que este instalador instalou são lembradas para a desinstalação;
-  - um bloco marcado é adicionado ao seu perfil do PowerShell (o `$PROFILE` do Windows PowerShell
-    5.1, e o do PowerShell 7 se ele estiver instalado). Ele carrega o prompt do ii, as cores do
-    terminal e alguns aliases (`ls` lista arquivos com o eza, `clear`, e `q` abre o ii). O perfil
-    é copiado para um backup antes de ser editado, e o bloco não faz nada depois que o ii é
-    removido:
+Escolha illogical-impulse ou end4-pC e um layout de mosaico. O Riceport guarda essas escolhas
+em `%LOCALAPPDATA%\Riceport\global.json`.
 
-    ```
-    # >>> illogical-impulse >>>
-    # Loads illogical-impulse's terminal setup (prompt, colors, aliases). Remove this block, markers
-    # included, to turn it off; the ii installer removes it on uninstall.
-    $IiProfile = Join-Path $env:LOCALAPPDATA 'quickshell\ii\defaults\windows\terminal\profile.ps1'
-    if (Test-Path -LiteralPath $IiProfile) { . $IiProfile }
-    # <<< illogical-impulse <<<
-    ```
+## O que o instalador configura
 
-    No console clássico (o Windows PowerShell aberto sem o Windows Terminal), o perfil também
-    troca a fonte daquela janela para a JetBrainsMono Nerd Font, aplica as cores do ii, mantém a
-    janela abaixo da barra do ii e, quando a transparência do ii está ligada, deixa a janela um
-    pouco translúcida. Isso só vale enquanto a janela estiver aberta.
-- **Instalar o PowerShell 7** (desligada por padrão): `winget install Microsoft.PowerShell`. Ele
-  é instalado para todos os usuários, então o Windows pede permissão de administrador.
-- **Instalar o FFmpeg** (desligada por padrão): `winget install --scope user Gyan.FFmpeg`, a
-  versão do `ffmpeg`, `ffplay` e `ffprobe` do [gyan.dev](https://www.gyan.dev/ffmpeg/). O ii vai
-  ganhar o próprio gravador de tela nativo; esta opção é um gravador alternativo que ele pode usar
-  no lugar, e o comando `ffmpeg` também é útil por conta própria. É uma opção separada da
-  *Configuração do terminal* (não precisa dela ligada), mas ainda precisa do winget: sem ele, esta
-  opção é pulada do mesmo jeito que as ferramentas de terminal. O Gyan.FFmpeg é um pacote `zip`/portátil sem escopo
-  de instalação declarado, então o winget o instala por usuário, do mesmo jeito que o Oh My Posh,
-  o Starship e o eza acima (com os mesmos `--accept-package-agreements`/`--accept-source-agreements`).
-  A desinstalação o remove só se foi este instalador que o instalou, assim como o PowerShell 7.
-- **Permitir que o Windows PowerShell 5.1 rode scripts de perfil** (desligada por padrão): grava
-  o mesmo valor no registro que o `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. É uma **configuração de segurança**:
-  deixa o Windows PowerShell 5.1 rodar scripts guardados neste computador, enquanto scripts
-  baixados da internet continuam precisando de assinatura. Sem ela, o Windows PowerShell 5.1 não
-  carrega o seu perfil, e o visual de terminal do ii só aparece no PowerShell 7, que já permite
-  isso. Nada muda se a sua política já permite, e a desinstalação volta o valor anterior.
+- O Riceport inicia após a instalação e ao entrar no Windows por uma tarefa agendada chamada
+  `Riceport-<SID da conta>`.
+- O instalador adiciona a fonte JetBrainsMono Nerd Font e o bloco do Riceport aos perfis do
+  PowerShell do usuário. Os arquivos de perfil existentes são copiados antes da edição.
+- O instalador adiciona Windows Terminal, Oh My Posh, Starship, eza, PowerShell 7 e FFmpeg
+  quando estão ausentes. Ele usa o winget e pode instalar o Instalador de Aplicativo se necessário.
+  A instalação do PowerShell 7 para todos os usuários pode pedir permissão de administrador.
+  A desinstalação registra os pacotes que o instalador adicionou.
+- O instalador aplica `RemoteSigned` ao Windows PowerShell 5.1 no escopo `CurrentUser` se for
+  preciso para carregar o perfil. Ele respeita a Política de Grupo e registra o valor anterior
+  para a desinstalação.
 
 ## O que o ii muda enquanto roda
 

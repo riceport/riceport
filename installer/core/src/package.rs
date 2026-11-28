@@ -73,7 +73,7 @@ pub fn inspect(path: &Path) -> Result<PackageInfo, Error> {
 	for req in REQUIRED {
 		let want = format!("{prefix}{req}");
 		if !names.iter().any(|n| n.eq_ignore_ascii_case(&want)) {
-			return Err(Error::Invalid(format!("the package has no {req}; it is not an ii-windows package")));
+			return Err(Error::Invalid(format!("the package has no {req}; it is not a Riceport package")));
 		}
 	}
 	let mut unpacked = 0u64;

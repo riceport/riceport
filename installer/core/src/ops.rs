@@ -8,14 +8,14 @@ use crate::fsops::{self, Swap};
 use crate::knownfolders::{self, KnownFolder};
 use crate::log::{self, Log};
 use crate::manifest::{
-	AppInstaller, ExecPolicyChange, Font, Manifest, Options, PreInstall, ProfileEdit, RunValue, StartupTask,
+	AppInstaller, ExecPolicyChange, Font, Manifest, Options, PreInstall, ProfileEdit, StartupTask,
 	WingetPackage,
 };
 use crate::package::{self, PackageInfo};
 use crate::paths::Paths;
 use crate::progress::{Event, Msg, Reporter, Status};
 use crate::release::{self, ReleaseInfo};
-use crate::startup::{self, Refresh, StartupMethod};
+use crate::startup::{self, StartupMethod};
 use crate::{appinstaller, profile, restartmgr, style, ttf, version, win};
 
 type R<T> = Result<T, Msg>;
@@ -37,7 +37,6 @@ pub enum Action {
 pub struct RunOptions {
 	pub options: Options,
 	pub launch: bool,
-	pub install_winget: bool,
 	pub remove_tools: bool,
 	pub remove_pwsh7: bool,
 	pub remove_ffmpeg: bool,
@@ -332,13 +331,6 @@ pub struct Check {
 #[derive(Debug, Clone, Serialize)]
 pub struct Preflight {
 	pub checks: Vec<Check>,
-	pub windows_build: u32,
-	pub winget: bool,
-	pub windows_terminal_present: bool,
-	pub pwsh: Option<PathBuf>,
-	pub ffmpeg_present: Option<PathBuf>,
-	pub exec_policy_current_user: Option<String>,
-	pub exec_policy_effective: Option<String>,
 	pub running_in_install_dir: Vec<win::Proc>,
 	pub running_elsewhere: Vec<win::Proc>,
 	pub free_bytes: Option<u64>,
@@ -354,7 +346,7 @@ pub fn ii_processes(paths: &Paths) -> (Vec<win::Proc>, Vec<win::Proc>) {
 	all.into_iter().partition(|p| win::path_in(&p.path, &paths.install_dir))
 }
 
-pub fn preflight(paths: &Paths, action: Action, needed: u64, terminal: bool, ffmpeg: bool) -> Preflight {
+pub fn preflight(paths: &Paths, action: Action, needed: u64) -> Preflight {
 	let mut checks = Vec::new();
 	let (build, display) = win::windows_build();
 	if build >= 22000 {
@@ -388,26 +380,15 @@ pub fn preflight(paths: &Paths, action: Action, needed: u64, terminal: bool, ffm
 	}
 	checks.extend(known_folder_checks());
 
-	let winget = win::winget_exe().is_some_and(|w| win::winget_version(&w).is_some());
-	if matches!(action, Action::Install | Action::Repair) && (terminal || ffmpeg) {
-		if winget {
-			checks.push(check("winget", "ok", Msg::new("winget_ok", "winget is available")));
+	if action != Action::Uninstall {
+		let winget = win::winget_exe().is_some_and(|w| win::winget_version(&w).is_some());
+		checks.push(if winget {
+			check("winget", "ok", Msg::new("winget_ok", "winget is available"))
+		} else if needs_app_installer() {
+			check("winget", "info", Msg::new("winget_will_install", "Setup will install winget (App Installer)"))
 		} else {
-			if terminal {
-				checks.push(check(
-					"winget",
-					"warn",
-					Msg::new("winget_missing", "winget (App Installer) was not found: the terminal tools will be skipped"),
-				));
-			}
-			if ffmpeg {
-				checks.push(check(
-					"winget_ffmpeg",
-					"warn",
-					Msg::new("winget_missing_ffmpeg", "winget (App Installer) was not found: FFmpeg will be skipped"),
-				));
-			}
-		}
+			check("winget", "warn", Msg::new("winget_unavailable", "winget is installed but could not be started"))
+		});
 	}
 
 	let free = win::free_space(&paths.local);
@@ -478,23 +459,9 @@ pub fn preflight(paths: &Paths, action: Action, needed: u64, terminal: bool, ffm
 		));
 	}
 
-	let pwsh = win::pwsh_exe();
-	let ffmpeg_present = win::find_on_path(&format!("{}.exe", crate::FFMPEG_CMD));
-	let (cu, eff) = if matches!(action, Action::Install) {
-		(win::exec_policy(Some("CurrentUser")), win::exec_policy(None))
-	} else {
-		(None, None)
-	};
 	let blocked = checks.iter().any(|c| c.level == "error");
 	Preflight {
 		checks,
-		windows_build: build,
-		winget,
-		windows_terminal_present: win::windows_terminal_present(),
-		pwsh,
-		ffmpeg_present,
-		exec_policy_current_user: cu,
-		exec_policy_effective: eff,
 		running_in_install_dir: mine,
 		running_elsewhere: others,
 		free_bytes: free,
@@ -752,6 +719,7 @@ fn copy_legacy_settings(ctx: &mut Ctx, p: &Paths) {
 	copy_into(ctx, &old.join("layerrules.json"), &p.user_dir().join("layerrules.json"));
 	copy_into(ctx, &p.legacy_quickshell.join("State"), &p.state_dir());
 	copy_into(ctx, &old.join("lock-password"), &p.state_dir().join("lock-password"));
+	let _ = std::fs::remove_file(p.state_dir().join("self_update.json"));
 }
 
 fn inherit_legacy_items(p: &Paths, old: &Manifest, m: &mut Manifest) {
@@ -1106,10 +1074,6 @@ fn shortcuts_and_entry(ctx: &mut Ctx, m: &mut Manifest) {
 	}
 }
 
-fn qsw_command(p: &Paths) -> String {
-	startup::run_command(&p.qsw_exe().display().to_string())
-}
-
 fn run_value_ours(p: &Paths) -> bool {
 	let dir = p.install_dir.to_string_lossy().to_lowercase();
 	win::get_string(win::RUN_KEY, crate::RUN_VALUE).is_some_and(|v| v.to_lowercase().contains(&dir))
@@ -1170,23 +1134,6 @@ fn delete_self_task(ctx: &Ctx, m: &mut Manifest) -> Result<bool, String> {
 	Ok(removed)
 }
 
-fn write_run_value(ctx: &Ctx, m: &mut Manifest, enable: bool) -> std::io::Result<()> {
-	let name = crate::RUN_VALUE;
-	if m.items.run_value.is_none() {
-		let dir = ctx.paths.install_dir.to_string_lossy().to_lowercase();
-		let previous = win::get_string(win::RUN_KEY, name).filter(|v| !v.to_lowercase().contains(&dir));
-		m.items.run_value = Some(RunValue { name: name.into(), previous, set: false });
-	}
-	win::set_string(win::RUN_KEY, name, &qsw_command(&ctx.paths))?;
-	if let Some(r) = m.items.run_value.as_mut() {
-		r.set = true;
-	}
-	if enable {
-		let _ = win::delete_value(win::APPROVED_RUN_KEY, name);
-	}
-	Ok(())
-}
-
 fn remove_run_value(ctx: &Ctx, m: &mut Manifest) -> std::io::Result<bool> {
 	let name = crate::RUN_VALUE;
 	if let Some(r) = m.items.run_value.take() {
@@ -1216,136 +1163,46 @@ fn remove_run_value(ctx: &Ctx, m: &mut Manifest) -> std::io::Result<bool> {
 	Ok(true)
 }
 
-fn task_failed_msg(e: &str) -> Msg {
-	Msg::new(
-		"autostart_task_failed",
-		format!("Couldn't create the scheduled task ({e}); ii starts from the startup registry entry instead"),
-	)
-	.with("error", e.to_string())
-}
-
-fn task_delete_failed_msg(e: &str) -> Msg {
-	Msg::new("autostart_task_delete_failed", format!("Couldn't delete the scheduled task: {e}"))
-		.with("error", e.to_string())
-}
-
-fn set_autostart(ctx: &mut Ctx, m: &mut Manifest, on: bool, method: StartupMethod) -> (bool, Option<StartupMethod>) {
+fn set_autostart(ctx: &mut Ctx, m: &mut Manifest) {
 	ctx.begin("autostart");
-	if !on {
-		let task = delete_self_task(ctx, m);
-		let run = remove_run_value(ctx, m);
-		if let Err(e) = &task {
-			ctx.warn("autostart", task_delete_failed_msg(e));
-		}
-		if let Err(e) = &run {
-			ctx.warn("autostart", io_msg("autostart_failed", "HKCU Run", e));
-		}
-		match (&task, &run) {
-			(Ok(true), Ok(_)) | (Ok(_), Ok(true)) => {
-				ctx.done_with("autostart", Msg::new("autostart_off", "Start with Windows turned off"))
-			}
-			(Ok(false), Ok(false)) => ctx.skip("autostart", Msg::new("autostart_not_set", "not starting with Windows")),
-			_ => {}
-		}
-		return (false, Some(method));
+	m.options.autostart_method = Some(StartupMethod::Task);
+	if let Err(e) = register_self_task(ctx, m) {
+		m.options.autostart = live_autostart(&ctx.paths).0.task == Some(true);
+		ctx.warn(
+			"autostart",
+			Msg::new("autostart_task_failed", format!("Couldn't create the scheduled task: {e}")).with("error", e),
+		);
+		return;
 	}
-	match method {
-		StartupMethod::Task => match register_self_task(ctx, m) {
-			Ok(()) => {
-				match remove_run_value(ctx, m) {
-					Ok(_) => ctx.done_with("autostart", Msg::new("autostart_task", "Scheduled task")),
-					Err(e) => ctx.warn("autostart", io_msg("autostart_failed", "HKCU Run", e)),
-				}
-				(true, Some(StartupMethod::Task))
-			}
-			Err(e) => {
-				ctx.info(format!("   couldn't create the scheduled task: {e}"));
-				match write_run_value(ctx, m, true) {
-					Ok(()) => {
-						ctx.warn("autostart", task_failed_msg(&e));
-						(true, Some(StartupMethod::Run))
-					}
-					Err(re) => {
-						ctx.warn("autostart", io_msg("autostart_failed", "HKCU Run", re));
-						(false, Some(StartupMethod::Task))
-					}
-				}
-			}
-		},
-		StartupMethod::Run => match write_run_value(ctx, m, true) {
-			Ok(()) => {
-				match delete_self_task(ctx, m) {
-					Ok(_) => ctx.done_with("autostart", Msg::new("autostart_run", "Startup registry entry")),
-					Err(e) => ctx.warn("autostart", task_delete_failed_msg(&e)),
-				}
-				(true, Some(StartupMethod::Run))
-			}
-			Err(e) => {
-				ctx.warn("autostart", io_msg("autostart_failed", "HKCU Run", e));
-				let task = live_autostart(&ctx.paths).0.task;
-				(task == Some(true), Some(if task.is_some() { StartupMethod::Task } else { StartupMethod::Run }))
-			}
-		},
+	m.options.autostart = true;
+	match remove_run_value(ctx, m) {
+		Ok(_) => ctx.done_with("autostart", Msg::new("autostart_task", "Scheduled task")),
+		Err(e) => ctx.warn("autostart", io_msg("autostart_failed", "HKCU Run", e)),
 	}
 }
 
-fn refresh_autostart(ctx: &mut Ctx, m: &mut Manifest) -> (bool, Option<StartupMethod>) {
+fn remove_autostart(ctx: &mut Ctx, m: &mut Manifest) {
 	ctx.begin("autostart");
-	let recorded = m.options.autostart_method;
-	let (live, error) = live_autostart(&ctx.paths);
-	if let Some(e) = &error {
-		ctx.info(format!("   couldn't read the scheduled task: {e}"));
+	let task = delete_self_task(ctx, m);
+	let run = remove_run_value(ctx, m);
+	if let Err(e) = &task {
+		ctx.warn(
+			"autostart",
+			Msg::new("autostart_task_delete_failed", format!("Couldn't delete the scheduled task: {e}"))
+				.with("error", e.to_string()),
+		);
 	}
-	let plan = startup::refresh_plan(recorded, live);
-	ctx.info(format!("   recorded {recorded:?}, task {:?}, Run {:?}: {plan:?}", live.task, live.run));
-	let disabled = || Msg::new("autostart_disabled", "Turned off outside ii; left as it is");
-	match plan {
-		Refresh::Task { enabled } => {
-			if enabled {
-				if let Err(e) = register_self_task(ctx, m) {
-					ctx.info(format!("   couldn't refresh the scheduled task, kept it as it was: {e}"));
-				}
-			}
-			match remove_run_value(ctx, m) {
-				Err(e) => ctx.warn("autostart", io_msg("autostart_failed", "HKCU Run", e)),
-				Ok(_) if enabled => ctx.done_with("autostart", Msg::new("autostart_task", "Scheduled task")),
-				Ok(_) => ctx.done_with("autostart", disabled()),
-			}
-			(enabled, Some(StartupMethod::Task))
-		}
-		Refresh::Run { enabled } => {
-			match write_run_value(ctx, m, false) {
-				Err(e) => ctx.warn("autostart", io_msg("autostart_failed", "HKCU Run", e)),
-				Ok(()) if enabled => ctx.done_with("autostart", Msg::new("autostart_run", "Startup registry entry")),
-				Ok(()) => ctx.done_with("autostart", disabled()),
-			}
-			(enabled, recorded.map(|_| StartupMethod::Run))
-		}
-		Refresh::Migrate => match register_self_task(ctx, m) {
-			Ok(()) => {
-				match remove_run_value(ctx, m) {
-					Ok(_) => ctx.done_with(
-						"autostart",
-						Msg::new("autostart_migrated", "Moved from the startup registry entry to a scheduled task"),
-					),
-					Err(e) => ctx.warn("autostart", io_msg("autostart_failed", "HKCU Run", e)),
-				}
-				(true, Some(StartupMethod::Task))
-			}
-			Err(e) => {
-				ctx.info(format!("   couldn't create the scheduled task: {e}"));
-				if let Err(re) = write_run_value(ctx, m, false) {
-					ctx.info(format!("   couldn't refresh the startup registry entry: {re}"));
-				}
-				ctx.warn("autostart", task_failed_msg(&e));
-				(true, Some(StartupMethod::Run))
-			}
-		},
-		Refresh::Off => {
-			ctx.skip("autostart", Msg::new("autostart_not_set", "not starting with Windows"));
-			(false, recorded)
-		}
+	if let Err(e) = &run {
+		ctx.warn("autostart", io_msg("autostart_failed", "HKCU Run", e));
 	}
+	match (task, run) {
+		(Ok(true), Ok(_)) | (Ok(_), Ok(true)) => {
+			ctx.done_with("autostart", Msg::new("autostart_off", "Start with Windows turned off"));
+		}
+		(Ok(false), Ok(false)) => ctx.skip("autostart", Msg::new("autostart_not_set", "not starting with Windows")),
+		_ => {}
+	}
+	m.options.autostart = false;
 }
 
 fn package_fonts(p: &Paths) -> Vec<PathBuf> {
@@ -1453,11 +1310,8 @@ fn remove_fonts(ctx: &mut Ctx, m: &mut Manifest, step: &str) -> Vec<PathBuf> {
 	leftover
 }
 
-fn needs_app_installer(opts: &Options, run: &RunOptions) -> bool {
-	(opts.terminal || opts.ffmpeg)
-		&& run.install_winget
-		&& win::winget_exe().is_none()
-		&& (19041..22000).contains(&win::windows_build().0)
+fn needs_app_installer() -> bool {
+	win::winget_exe().is_none() && win::windows_build().0 >= 19041
 }
 
 fn install_app_installer(ctx: &mut Ctx, m: &mut Manifest) {
@@ -1914,44 +1768,43 @@ fn remove_profile_blocks(ctx: &mut Ctx, m: &mut Manifest, step: &str, backup_roo
 	m.items.profiles = kept;
 }
 
-fn apply_exec_policy(ctx: &mut Ctx, m: &mut Manifest, on: bool) {
+fn apply_exec_policy(ctx: &mut Ctx, m: &mut Manifest) {
 	ctx.begin("exec_policy");
-	if on {
-		if m.items.exec_policy.as_ref().is_some_and(|c| c.changed) {
-			ctx.skip("exec_policy", Msg::new("policy_already_set", "already set by this setup"));
-			return;
-		}
-		let current = win::exec_policy(Some("CurrentUser")).unwrap_or_else(|| "Undefined".into());
-		let effective = win::exec_policy(None).unwrap_or_default();
-		if win::policy_allows_profiles(&effective) {
-			ctx.skip(
-				"exec_policy",
-				Msg::new("policy_allows", format!("Windows PowerShell already allows profile scripts ({effective})"))
-					.with("policy", effective),
-			);
-			return;
-		}
-		match win::set_exec_policy_current_user("RemoteSigned") {
-			Ok(()) => {
+	let current = win::exec_policy(Some("CurrentUser")).unwrap_or_else(|| "Undefined".into());
+	let effective = win::exec_policy(None).unwrap_or_default();
+	if win::policy_allows_profiles(&effective) {
+		ctx.skip(
+			"exec_policy",
+			Msg::new("policy_allows", format!("Windows PowerShell already allows profile scripts ({effective})"))
+				.with("policy", effective),
+		);
+		return;
+	}
+	if ["MachinePolicy", "UserPolicy"]
+		.iter()
+		.any(|scope| win::exec_policy(Some(scope)).is_some_and(|policy| policy != "Undefined"))
+	{
+		ctx.warn(
+			"exec_policy",
+			Msg::new("policy_managed", "Windows PowerShell profile scripts are restricted by Group Policy"),
+		);
+		return;
+	}
+	match win::set_exec_policy_current_user("RemoteSigned") {
+		Ok(()) => {
+			if !m.items.exec_policy.as_ref().is_some_and(|change| change.changed) {
 				m.items.exec_policy = Some(ExecPolicyChange { changed: true, previous: current.clone() });
-				save(ctx, m);
-				let eff = win::exec_policy(None).unwrap_or_default();
-				ctx.done_with(
-					"exec_policy",
-					Msg::new("policy_set", format!("CurrentUser: {current} -> RemoteSigned (effective: {eff})"))
-						.with("previous", current)
-						.with("effective", eff),
-				);
 			}
-			Err(e) => ctx.warn("exec_policy", Msg::new("policy_failed", e.clone()).with("error", e)),
+			save(ctx, m);
+			let effective = win::exec_policy(None).unwrap_or_default();
+			ctx.done_with(
+				"exec_policy",
+				Msg::new("policy_set", format!("CurrentUser: {current} -> RemoteSigned (effective: {effective})"))
+					.with("previous", current)
+					.with("effective", effective),
+			);
 		}
-	} else if let Some(change) = m.items.exec_policy.take().filter(|c| c.changed) {
-		restore_exec_policy(ctx, &change, "exec_policy");
-		if win::exec_policy(Some("CurrentUser")).is_some_and(|v| !v.eq_ignore_ascii_case(&change.previous)) {
-			m.items.exec_policy = Some(change);
-		}
-	} else {
-		ctx.skip("exec_policy", Msg::new("policy_untouched", "left as it is"));
+		Err(e) => ctx.warn("exec_policy", Msg::new("policy_failed", e.clone()).with("error", e)),
 	}
 }
 
@@ -1975,7 +1828,8 @@ fn launch(ctx: &mut Ctx) {
 }
 
 pub fn launch_ii(paths: &Paths) -> std::io::Result<u32> {
-	win::spawn_detached(&paths.qsw_exe(), &["-n", "-c", "ii"], &paths.install_dir)
+	let args: Vec<&str> = startup::SHELL_ARGS.split(' ').collect();
+	win::spawn_detached(&paths.qsw_exe(), &args, &paths.install_dir)
 }
 
 const LAUNCH_POLL: Duration = Duration::from_millis(500);
@@ -2054,90 +1908,38 @@ fn swap_in(ctx: &mut Ctx, pkg: &PackageInfo, wipe_on_failure: bool) -> R<()> {
 	}
 }
 
-fn apply_integrations(
-	ctx: &mut Ctx,
-	m: &mut Manifest,
-	opts: &Options,
-	previous: &Options,
-	run: &RunOptions,
-	explicit_autostart: bool,
-) {
+fn apply_integrations(ctx: &mut Ctx, m: &mut Manifest, mut opts: Options, install_winget: bool) {
 	shortcuts_and_entry(ctx, m);
 	save(ctx, m);
-	let (autostart, autostart_method) = if explicit_autostart {
-		set_autostart(ctx, m, opts.autostart, opts.autostart_method.unwrap_or_default())
-	} else {
-		refresh_autostart(ctx, m)
-	};
-	m.options.autostart = autostart;
-	m.options.autostart_method = autostart_method;
+	set_autostart(ctx, m);
 	save(ctx, m);
-	if opts.terminal {
-		install_fonts(ctx, m);
-	} else if previous.terminal {
-		ctx.begin("fonts");
-		let had = !m.items.fonts.is_empty();
-		let left = remove_fonts(ctx, m, "fonts");
-		schedule_leftovers(ctx, &left);
-		if had {
-			ctx.done("fonts");
-		}
-	}
-	if needs_app_installer(opts, run) {
+	install_fonts(ctx, m);
+	if install_winget {
 		install_app_installer(ctx, m);
 	}
-	if opts.terminal {
-		install_tools(ctx, m);
-	}
-	if opts.pwsh7 {
-		install_pwsh7(ctx, m);
-	}
-	if opts.ffmpeg {
-		install_ffmpeg(ctx, m);
-	}
-	if opts.terminal {
-		add_profile_blocks(ctx, m);
-	} else if previous.terminal {
-		ctx.begin("profiles");
-		let had = !m.items.profiles.is_empty();
-		let root = ctx.paths.backup_dir().join("profiles").join(log::stamp());
-		remove_profile_blocks(ctx, m, "profiles", &root);
-		if had {
-			ctx.done("profiles");
-		}
-	}
+	install_tools(ctx, m);
+	install_pwsh7(ctx, m);
+	install_ffmpeg(ctx, m);
+	add_profile_blocks(ctx, m);
 	save(ctx, m);
-	if opts.exec_policy || m.items.exec_policy.as_ref().is_some_and(|c| c.changed) {
-		apply_exec_policy(ctx, m, opts.exec_policy);
-	}
-	m.options = Options { autostart, autostart_method, ..opts.clone() };
+	apply_exec_policy(ctx, m);
+	opts.autostart = m.options.autostart;
+	opts.autostart_method = m.options.autostart_method;
+	opts.terminal = true;
+	opts.pwsh7 = true;
+	opts.ffmpeg = true;
+	opts.exec_policy = true;
+	m.options = opts;
 	save(ctx, m);
 }
 
-fn integration_steps(opts: &Options, previous: &Options, had_policy: bool, run: &RunOptions) -> Vec<&'static str> {
-	let mut s = vec!["shortcuts", "autostart"];
-	if opts.terminal || previous.terminal {
-		s.push("fonts");
+fn integration_steps(install_winget: bool) -> Vec<&'static str> {
+	let mut steps = vec!["shortcuts", "autostart", "fonts"];
+	if install_winget {
+		steps.push("winget");
 	}
-	if needs_app_installer(opts, run) {
-		s.push("winget");
-	}
-	if opts.terminal {
-		s.push("tools");
-	}
-	if opts.pwsh7 {
-		s.push("pwsh7");
-	}
-	if opts.ffmpeg {
-		s.push("ffmpeg");
-	}
-	if opts.terminal || previous.terminal {
-		s.push("profiles");
-	}
-	if opts.exec_policy || had_policy {
-		s.push("exec_policy");
-	}
-	s
+	steps.extend(["tools", "pwsh7", "ffmpeg", "profiles", "exec_policy"]);
+	steps
 }
 
 fn source_steps(source: &Source) -> Vec<&'static str> {
@@ -2157,9 +1959,8 @@ pub fn install(ctx: &mut Ctx, source: &Source, run: &RunOptions) -> bool {
 	};
 	let fresh = existing.is_none();
 	let wipe_on_failure = fsops::missing_or_empty(&ctx.paths.install_dir);
-	let previous_opts = existing.as_ref().map(|m| m.options.clone()).unwrap_or_default();
-	let had_policy = existing.as_ref().and_then(|m| m.items.exec_policy.as_ref()).is_some_and(|c| c.changed);
 	let opts = run.options.clone();
+	let install_winget = needs_app_installer();
 
 	let mut plan = source_steps(source);
 	plan.push("stop");
@@ -2170,14 +1971,10 @@ pub fn install(ctx: &mut Ctx, source: &Source, run: &RunOptions) -> bool {
 		plan.push("record");
 	}
 	plan.extend(["files", "config"]);
-	plan.extend(integration_steps(&opts, &previous_opts, had_policy, run));
-	plan.push("finish");
-	if run.launch {
-		plan.push("launch");
-	}
+	plan.extend(integration_steps(install_winget));
+	plan.extend(["finish", "launch"]);
 	ctx.plan(&plan);
 	ctx.info(format!("Riceport setup {} - install from {}", ctx.setup_version, source.describe()));
-	ctx.info(format!("options: {opts:?}, previous: {previous_opts:?}"));
 
 	let result = (|| -> R<()> {
 		let pkg = obtain_package(ctx, source)?;
@@ -2207,29 +2004,27 @@ pub fn install(ctx: &mut Ctx, source: &Source, run: &RunOptions) -> bool {
 		apply_style(ctx, &opts.visual_style, &opts.tiling_layout);
 		copy_setup_exe(ctx, &pkg);
 		save(ctx, &m);
-		apply_integrations(ctx, &mut m, &opts, &previous_opts, run, true);
+		apply_integrations(ctx, &mut m, opts, install_winget);
 		ctx.begin("finish");
 		m.state = "installed".into();
 		save(ctx, &m);
 		ctx.done("finish");
-		if opts.terminal {
-			ctx.note(Msg::new("restart_terminal", "Open a new terminal window to see the new prompt and colors"));
-		}
-		if run.launch {
-			launch(ctx);
-		}
+		ctx.note(Msg::new("restart_terminal", "Open a new terminal window to load the PowerShell profile"));
+		launch(ctx);
 		Ok(())
 	})();
-	ctx.finish(result, !run.launch)
+	ctx.finish(result, false)
 }
 
 pub fn update(ctx: &mut Ctx, source: &Source, run: &RunOptions) -> bool {
 	let Some(mut m) = Manifest::load(&ctx.paths.manifest()).ok().flatten() else {
 		return ctx.finish(Err(Msg::new("not_installed", "Riceport isn't installed by this setup")), false);
 	};
+	let install_winget = needs_app_installer();
 	let mut plan = source_steps(source);
-	plan.extend(["stop", "files", "config", "shortcuts", "autostart", "finish"]);
-	plan.push("launch");
+	plan.extend(["stop", "files", "config"]);
+	plan.extend(integration_steps(install_winget));
+	plan.extend(["finish", "launch"]);
 	ctx.plan(&plan);
 	ctx.log.open(&ctx.paths.log());
 	ctx.info(format!(
@@ -2263,11 +2058,8 @@ pub fn update(ctx: &mut Ctx, source: &Source, run: &RunOptions) -> bool {
 			m.options.tiling_layout = run.options.tiling_layout.clone();
 		}
 		copy_setup_exe(ctx, &pkg);
-		shortcuts_and_entry(ctx, &mut m);
-		save(ctx, &m);
-		let (autostart, autostart_method) = refresh_autostart(ctx, &mut m);
-		m.options.autostart = autostart;
-		m.options.autostart_method = autostart_method;
+		let opts = m.options.clone();
+		apply_integrations(ctx, &mut m, opts, install_winget);
 		ctx.begin("finish");
 		m.state = "installed".into();
 		save(ctx, &m);
@@ -2290,10 +2082,10 @@ pub fn repair(ctx: &mut Ctx, source: &Source, run: &RunOptions) -> bool {
 		return ctx.finish(Err(Msg::new("not_installed", "Riceport isn't installed by this setup")), false);
 	};
 	let opts = m.options.clone();
-	let had_policy = m.items.exec_policy.as_ref().is_some_and(|c| c.changed);
+	let install_winget = needs_app_installer();
 	let mut plan = source_steps(source);
 	plan.extend(["stop", "settings", "files", "config"]);
-	plan.extend(integration_steps(&opts, &opts, had_policy, run));
+	plan.extend(integration_steps(install_winget));
 	plan.extend(["finish", "launch"]);
 	ctx.plan(&plan);
 	ctx.log.open(&ctx.paths.log());
@@ -2348,7 +2140,7 @@ pub fn repair(ctx: &mut Ctx, source: &Source, run: &RunOptions) -> bool {
 		apply_style(ctx, &opts.visual_style, &opts.tiling_layout);
 		copy_setup_exe(ctx, &pkg);
 		save(ctx, &m);
-		apply_integrations(ctx, &mut m, &opts, &opts, run, false);
+		apply_integrations(ctx, &mut m, opts, install_winget);
 		ctx.begin("finish");
 		m.state = "installed".into();
 		save(ctx, &m);
@@ -2460,10 +2252,7 @@ pub fn uninstall(ctx: &mut Ctx, run: &RunOptions) -> bool {
 	let result = (|| -> R<()> {
 		stop_ii(ctx, Some(&m));
 
-		let method = m.options.autostart_method.unwrap_or_default();
-		let (autostart, autostart_method) = set_autostart(ctx, &mut m, false, method);
-		m.options.autostart = autostart;
-		m.options.autostart_method = autostart_method;
+		remove_autostart(ctx, &mut m);
 		save(ctx, &m);
 
 		ctx.begin("shortcuts");

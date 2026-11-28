@@ -7,7 +7,7 @@ overview, a launcher, notifications and Material You colors taken from your wall
 
 This page lists what this setup changes on your computer and what ii changes while it runs.
 Everything is installed for your Windows user only; no administrator permission is needed,
-except for the optional PowerShell 7.
+except when installing PowerShell 7.
 
 ## What gets installed, and where
 
@@ -41,79 +41,22 @@ Before the first install, the setup also writes down how Windows looks now, so u
 it back: your wallpaper (a copy of the picture is kept in `%LOCALAPPDATA%\ii-windows\restore`),
 light or dark mode, the accent color and whether the taskbar hides automatically.
 
-## The options
+## Setup choices
 
-- **Visual style**: *illogical-impulse* (ii's original look), *end4-pC* (the look of pctrade's
-  fork), *NabyScape* (a black island at the top with the time and what's playing, with the
-  Windows taskbar instead of ii's bar; switching to another style brings back the bar you had) or
-  *SekaiPop* (every pill and card an outlined block with a hard shadow that sinks when pressed, in
-  one of eight color themes), *Mainel* (the logo as a system: panes with jade trim), *Tinta* (an
-  e-reader screen with no animations, the lightest one), *Caractere* (a terminal character grid),
-  *Riso* (two risograph inks out of register), *Quadrinho* (a manga page with speech balloons),
-  *Aquário* (liquid glass where levels fill like water) or *Aparelho* (aluminium, keys and an LCD
-  clock).
-  They all have the same features and options; the choice sets a few bar and sidebar defaults
-  (workspace numbers or app icons, which buttons the bar shows, the quick sliders) and which
-  settings window layout opens. ii remembers what you change in each style and brings it back when you switch back. Each card has a picture of how it looks. The setup only writes
-  `appearance.visualStyle` into `%LOCALAPPDATA%\illogical-impulse\config.json` (creating the file
-  if it doesn't exist yet and the choice isn't the default); ii applies the rest the next time it
-  starts. You can switch any time in Settings > Quick > Style. Update shows the same choice,
-  preselected with the style you have now.
-- **Start with Windows** (on by default): starts ii when you sign in, in one of two ways (only
-  one of them is there at a time, and ii's Settings > System > Autostart has the same choice):
-  - *Scheduled task (starts sooner)*, the default: a task in the Task Scheduler Library called
-    `illogical-impulse-<your account's SID>`, made for your user without administrator
-    permission, that starts ii a second or two after you sign in. Task Manager's Startup tab
-    doesn't list scheduled tasks: turn it off in ii's Settings, or here. If Windows doesn't let
-    the setup create the task (a policy, for example), it uses the registry entry below instead
-    and says so.
-  - *Startup registry entry*: `illogical-impulse` in the "Run" list of your user
-    (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`), which Windows starts with the other
-    startup apps, about 15 seconds after you sign in. Earlier versions always used this.
-- **Terminal setup** (on by default), the Windows version of ii's terminal look:
-  - the *JetBrainsMono Nerd Font* is installed for your user (copied to
-    `%LOCALAPPDATA%\Microsoft\Windows\Fonts` and registered under `HKCU`); font files you
-    already have are left alone;
-  - *Oh My Posh*, *Starship* and *eza* are installed with `winget install --scope user`, unless
-    they are already there. winget runs with
-    `--accept-package-agreements` and `--accept-source-agreements`, which means this setup
-    accepts those packages' licenses and the winget source terms for you. Only the tools this
-    setup installed are remembered for uninstall;
-  - a marked block is added to your PowerShell profile (`$PROFILE` of Windows PowerShell 5.1,
-    and of PowerShell 7 if it is installed). It loads ii's prompt, its terminal colors and a few
-    aliases (`ls` shows files with eza, `clear`, and `q` starts ii). The profile is copied to a
-    backup before it's edited, and the block does nothing once ii is gone:
+Choose illogical-impulse or end4-pC and a tiling layout. Riceport stores those choices in
+`%LOCALAPPDATA%\Riceport\global.json`.
 
-    ```
-    # >>> illogical-impulse >>>
-    # Loads illogical-impulse's terminal setup (prompt, colors, aliases). Remove this block, markers
-    # included, to turn it off; the ii installer removes it on uninstall.
-    $IiProfile = Join-Path $env:LOCALAPPDATA 'quickshell\ii\defaults\windows\terminal\profile.ps1'
-    if (Test-Path -LiteralPath $IiProfile) { . $IiProfile }
-    # <<< illogical-impulse <<<
-    ```
+## What setup configures
 
-    In the classic console (Windows PowerShell opened without Windows Terminal), the profile also
-    switches that window to the JetBrainsMono Nerd Font, loads ii's colors into it, keeps it below
-    ii's bar and, when ii's transparency is on, makes it slightly see-through. That lasts only as
-    long as the window is open.
-- **Install PowerShell 7** (off by default): `winget install Microsoft.PowerShell`. It is
-  installed for all users, so Windows asks for administrator permission.
-- **Install FFmpeg** (off by default): `winget install --scope user Gyan.FFmpeg`, the `ffmpeg`,
-  `ffplay` and `ffprobe` build from [gyan.dev](https://www.gyan.dev/ffmpeg/). ii is getting its
-  own native screen recorder; this is a fallback it can use instead, and the `ffmpeg` command is
-  handy to have on its own. It is a separate option from *Terminal setup* (it doesn't need that
-  option on), but it still needs winget: without it, this is skipped the same way the terminal
-  tools are. Gyan.FFmpeg is a `zip`/portable
-  package with no declared install scope, so winget installs it per user, same as Oh My Posh,
-  Starship and eza above (with the same `--accept-package-agreements`/`--accept-source-agreements`).
-  Uninstall removes it only if this setup installed it, the same as PowerShell 7.
-- **Allow Windows PowerShell 5.1 to run profile scripts** (off by default): sets
-  the same registry value as `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. This is a **security setting**: it lets
-  Windows PowerShell 5.1 run scripts stored on this computer, while scripts downloaded from the
-  internet still need a signature. Without it, Windows PowerShell 5.1 doesn't load your profile,
-  so ii's terminal look only appears in PowerShell 7, which allows this already. Nothing is
-  changed if your policy already allows it, and uninstall puts the previous value back.
+- Riceport starts after setup and at sign-in through a scheduled task named
+  `Riceport-<account SID>`.
+- Setup adds JetBrainsMono Nerd Font and the Riceport block to the user's PowerShell profiles.
+  Existing profile files are backed up before editing.
+- Setup installs Windows Terminal, Oh My Posh, Starship, eza, PowerShell 7 and FFmpeg when
+  missing. It uses winget and can install App Installer if needed. Installing PowerShell 7
+  for all users can prompt for administrator permission. Uninstall tracks packages installed by setup.
+- Setup uses `RemoteSigned` for Windows PowerShell 5.1 at the `CurrentUser` scope if needed to
+  load the profile. It respects Group Policy and records the previous setting for uninstall.
 
 ## What ii changes while it runs
 

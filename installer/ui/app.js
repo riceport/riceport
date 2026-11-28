@@ -53,7 +53,6 @@
 		stable: false,
 		previewAccepted: false,
 		launch: true,
-		installWinget: true,
 		plan: [],
 		steps: {},
 		result: null,
@@ -129,6 +128,7 @@
 		}
 		if (S.page !== name) {
 			for (const p of $$(".page")) p.classList.remove("settled");
+			for (const el of $$(`.page[data-page="${name}"] .scroll`)) el.scrollTop = 0;
 			S.animatedPage = "";
 		}
 		S.page = name;
@@ -200,7 +200,6 @@
 			S.force = false;
 			S.previewAccepted = false;
 			S.launch = true;
-			S.installWinget = a === "install";
 		}
 		renderWelcome();
 	}
@@ -238,11 +237,11 @@
 	];
 
 	function defaultOpts() {
-		const o = info.installed ? { ...info.installed.options } : { autostart: true, autostart_method: "task", terminal: false, pwsh7: false, exec_policy: false, ffmpeg: false };
-		o.autostart_method = o.autostart_method === "run" ? "run" : "task";
-		o.visual_style = info.current_style || (STYLES.some((s) => s.id === o.visual_style) ? o.visual_style : "ii");
-		o.tiling_layout = info.current_layout || (LAYOUTS.includes(o.tiling_layout) ? o.tiling_layout : "dwindle");
-		return o;
+		const saved = info.installed?.options || {};
+		return {
+			visual_style: info.current_style || (STYLES.some((s) => s.id === saved.visual_style) ? saved.visual_style : "ii"),
+			tiling_layout: info.current_layout || (LAYOUTS.includes(saved.tiling_layout) ? saved.tiling_layout : "dwindle"),
+		};
 	}
 
 	function styleCard(o) {
@@ -273,7 +272,7 @@
 	}
 
 	function aboutCard() {
-		const lines = ["about_1", "about_2", "about_3", "about_4"].map((k) => `<li>${esc(t(k))}</li>`).join("");
+		const lines = ["about_1", "about_2", "about_5", "about_3", "about_4"].map((k) => `<li>${esc(t(k))}</li>`).join("");
 		return `<div class="card"><div class="card-title">${esc(t("card_about"))}</div><ul class="about-list">${lines}</ul>
 			<button type="button" class="link" data-url="https://github.com/riceport/riceport/blob/main/installer/README.en.md">${esc(t("about_details"))} ↗</button></div>`;
 	}
@@ -290,17 +289,6 @@
 			<span class="row-text"><span class="row-title">${esc(title)}</span><span class="row-desc">${desc}</span>${extra ? `<span class="row-extra ${extraCls}">${extra}</span>` : ""}</span>
 			<span class="switch"><input type="checkbox" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""}><span class="track"></span><span class="thumb"></span></span>
 		</label>`;
-	}
-
-	function methodGroup(o) {
-		const items = ["task", "run"].map((m) => {
-			const on = o.autostart_method === m;
-			return `<button type="button" class="method-opt${on ? " selected" : ""}" data-method="${m}" role="radio" aria-checked="${on}">
-				<span class="method-dot"></span>
-				<span class="method-text"><span class="method-name">${esc(t(`o_method_${m}`))}</span><span class="method-sub">${esc(t(`o_method_${m}_desc`))}</span></span>
-			</button>`;
-		}).join("");
-		return `<div class="method-group" role="radiogroup" aria-label="${esc(t("o_method"))}">${items}</div>`;
 	}
 
 	function channelCard(action) {
@@ -383,7 +371,7 @@
 			const s = src.value;
 			const line = s.kind === "offline" ? t("pkg_offline", { path: s.path }) : t("pkg_github", { tag: s.release.tag, size: mb(s.release.zip_size) });
 			const ver = s.kind === "offline" ? s.version : s.release.version;
-			let title = `ii-windows ${esc(ver)}`;
+			let title = `Riceport ${esc(ver)}`;
 			if (action === "update" && info.installed) {
 				title = `<span class="version-flow"><span class="from">${esc(info.installed.version)}</span>${icon("arrow")}<span>${esc(ver)}</span></span>`;
 			}
@@ -409,15 +397,6 @@
 		return `<div class="card"><div class="card-title">${esc(t("card_checks"))}</div>${body}</div>`;
 	}
 
-	function win10NoWinget(pf) {
-		return !!(pf && !pf.winget && pf.windows_build >= 19041 && pf.windows_build < 22000);
-	}
-
-	function wingetRow(pf, terminal, ffmpeg) {
-		if (!win10NoWinget(pf) || !(terminal || ffmpeg)) return "";
-		return switchRow("install_winget", "box", t("o_install_winget"), esc(t("o_install_winget_desc")), S.installWinget);
-	}
-
 	function sourceVersion(action) {
 		const src = S.sources[action];
 		if (!src || !src.value) return null;
@@ -433,7 +412,6 @@
 		const reinstall = a === "install" && info.installed;
 		$("#options-title").textContent = t(reinstall ? "opt_reinstall_title" : `opt_${a}_title`);
 		$("#options-sub").textContent = t(a === "install" ? "opt_install_sub" : `opt_${a}_sub`);
-		const pf = S.preflight[a] && S.preflight[a].value;
 		let html = "";
 
 		if (a === "install") {
@@ -444,41 +422,8 @@
 			html += layoutCard(o);
 			html += aboutCard();
 			html += defenderCard(false);
-			html += `<details class="more"><summary>${esc(t("card_more"))}</summary>`;
 			html += channelCard(a);
-			html += sourceCard(a);
-			const pwshPresent = pf && pf.pwsh;
-			const policyEff = pf && pf.exec_policy_effective;
-			const policyAllowed = policyEff && /^(RemoteSigned|Unrestricted|Bypass)$/i.test(policyEff);
-			const policyOurs = info.installed && info.installed.exec_policy_changed;
-			let policyExtra = "", policyCls = "info", policyDisabled = false;
-			if (policyOurs) { policyExtra = esc(t("o_policy_ours", { p: info.installed.exec_policy_previous || "Undefined" })); }
-			else if (policyAllowed) { policyExtra = esc(t("o_policy_allowed", { p: policyEff })); policyCls = "ok"; policyDisabled = true; }
-			else if (policyEff) { policyExtra = esc(t("o_policy_now", { p: `${pf.exec_policy_current_user || "Undefined"} (${policyEff})` })); policyCls = "warn"; }
-			if (policyDisabled) o.exec_policy = false;
-			if (pwshPresent && !(info.installed && info.installed.pwsh7_ours)) o.pwsh7 = false;
-			const ffmpegPresent = pf && pf.ffmpeg_present;
-			if (ffmpegPresent && !(info.installed && info.installed.ffmpeg_ours)) o.ffmpeg = false;
-			const noWinget = win10NoWinget(pf);
-			let terminalExtra = "", terminalExtraCls = "warn";
-			if (pf && !pf.winget) {
-				if (!(noWinget && S.installWinget)) terminalExtra = esc(t("o_terminal_nowinget"));
-			} else if (pf && !pf.windows_terminal_present) {
-				terminalExtra = esc(t("o_terminal_wt"));
-				terminalExtraCls = "info";
-			}
-			let ffmpegExtra = "", ffmpegExtraCls = "warn";
-			if (pf && !pf.winget && !(noWinget && S.installWinget)) ffmpegExtra = esc(t("o_ffmpeg_nowinget"));
-			html += `<div class="card"><div class="card-title">${esc(t("card_options"))}</div>
-				${switchRow("autostart", "power", t("o_autostart"), esc(t("o_autostart_desc")), o.autostart)}
-				${o.autostart ? methodGroup(o) : ""}
-				${switchRow("terminal", "terminal", t("o_terminal"), esc(t("o_terminal_desc")), o.terminal, { extra: terminalExtra, extraCls: terminalExtraCls })}
-				${wingetRow(pf, o.terminal, o.ffmpeg)}
-				${switchRow("pwsh7", "pwsh", t("o_pwsh7"), esc(t("o_pwsh7_desc")), o.pwsh7, { disabled: !!pwshPresent, extra: pwshPresent ? esc(t("o_pwsh7_present")) : "", extraCls: "ok" })}
-				${switchRow("ffmpeg", "box", t("o_ffmpeg"), esc(t("o_ffmpeg_desc")), o.ffmpeg, { disabled: !!ffmpegPresent, extra: ffmpegPresent ? esc(t("o_ffmpeg_present")) : ffmpegExtra, extraCls: ffmpegPresent ? "ok" : ffmpegExtraCls })}
-				${switchRow("exec_policy", "shield", t("o_policy"), esc(t("o_policy_desc")).replace("Set-ExecutionPolicy -Scope CurrentUser RemoteSigned", "<code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code>"), o.exec_policy, { disabled: policyDisabled, extra: policyExtra, extraCls: policyCls, caution: true })}
-				${switchRow("launch", "rocket", t("o_launch"), esc(t("o_launch_desc")), S.launch)}
-			</div></details>`;
+			if (!S.sources[a]?.value) html += sourceCard(a);
 			html += checksCard(a);
 		} else if (a === "update") {
 			if (!S.opts) S.opts = defaultOpts();
@@ -499,7 +444,6 @@
 					${status}
 					${newer || older ? "" : switchRow("force", "update", t("force_title"), esc(t("force_desc", { v })), S.force)}
 					${switchRow("launch", "rocket", t("o_restart"), esc(t("o_launch_desc")), S.launch)}
-					${wingetRow(pf, info.installed.options.terminal, info.installed.options.ffmpeg)}
 				</div>`;
 			}
 			html += styleCard(S.opts);
@@ -511,7 +455,7 @@
 				<li>${esc(t("r_b2", { v: info.installed.version }))}</li>
 				<li>${esc(t("r_b3"))}</li>
 				<li>${esc(t("r_b4"))}</li>
-			</ul>${switchRow("launch", "rocket", t("o_restart"), esc(t("o_launch_desc")), S.launch)}${wingetRow(pf, info.installed.options.terminal, info.installed.options.ffmpeg)}</div>`;
+			</ul>${switchRow("launch", "rocket", t("o_restart"), esc(t("o_launch_desc")), S.launch)}</div>`;
 			html += checksCard(a);
 		} else if (a === "uninstall") {
 			const inst = info.installed;
@@ -555,10 +499,8 @@
 		if (id === "launch") S.launch = checked;
 		else if (id === "force") S.force = checked;
 		else if (id === "accept_preview") S.previewAccepted = checked;
-		else if (id === "install_winget") S.installWinget = checked;
 		else if (S.action === "uninstall") S.uopts[id] = checked;
-		else S.opts[id] = checked;
-		if (id === "autostart" || id === "terminal" || id === "ffmpeg" || id === "force" || id === "install_winget") renderOptions();
+		if (id === "force") renderOptions();
 		else updateGo();
 	}
 
@@ -586,10 +528,8 @@
 		let size = 0;
 		if (src && src.value) size = src.value.kind === "offline" ? src.value.size : src.value.release.zip_size;
 		const neededMb = Math.ceil((size || 100 * 1048576) * 2.6 / 1048576) + 64;
-		const terminal = action === "install" ? (S.opts || defaultOpts()).terminal : !!(info.installed && info.installed.options.terminal);
-		const ffmpeg = action === "install" ? (S.opts || defaultOpts()).ffmpeg : !!(info.installed && info.installed.options.ffmpeg);
 		try {
-			const value = await invoke("preflight", { action, terminal, ffmpeg, neededMb });
+			const value = await invoke("preflight", { action, neededMb });
 			if (!requests.isCurrent("preflight", action, generation)) return;
 			S.preflight[action] = { value };
 		} catch (e) {
@@ -749,7 +689,6 @@
 		const opts = {
 			options: S.opts || defaultOpts(),
 			launch: S.launch,
-			install_winget: !!S.installWinget,
 			remove_tools: !!(S.uopts && S.uopts.remove_tools),
 			remove_pwsh7: !!(S.uopts && S.uopts.remove_pwsh7),
 			remove_ffmpeg: !!(S.uopts && S.uopts.remove_ffmpeg),
@@ -779,7 +718,7 @@
 		const folder = m.params && m.params.folder;
 		let btn = path && kind === "note" ? `<button type="button" class="mini-btn" data-open="${esc(path)}">${icon("folder")}${esc(t("open"))}</button>` : "";
 		if (folder) btn += `<button type="button" class="mini-btn" data-open="${esc(folder)}">${icon("folder")}${esc(t("open"))}</button>`;
-		if (m.key === "launch_exited") btn += `<button type="button" class="mini-btn" data-url="https://github.com/nunreasonable/ii-windows/issues/new">${icon("info")}${esc(t("report"))}</button>`;
+		if (m.key === "launch_exited") btn += `<button type="button" class="mini-btn" data-url="https://github.com/riceport/riceport/issues/new">${icon("info")}${esc(t("report"))}</button>`;
 		return `<div class="${kind === "note" ? "note-item" : kind === "error" ? "warn-item error-item" : "warn-item"}">${icon(kind === "note" ? "info" : kind === "error" ? "error" : "warn")}<span class="note-text">${esc(msg(m))}</span>${btn}</div>`;
 	}
 
@@ -864,12 +803,6 @@
 				S.previewAccepted = false;
 				S.force = false;
 				loadSource(S.action).then(() => loadPreflight(S.action));
-				return;
-			}
-			const method = e.target.closest("[data-method]");
-			if (method && S.opts && S.opts.autostart_method !== method.dataset.method) {
-				S.opts.autostart_method = method.dataset.method;
-				renderOptions();
 				return;
 			}
 			const style = e.target.closest("[data-style]");

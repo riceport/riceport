@@ -225,14 +225,12 @@ fn info(state: tauri::State<'_, AppState>) -> Info {
 async fn preflight(
 	state: tauri::State<'_, AppState>,
 	action: Action,
-	terminal: bool,
-	ffmpeg: bool,
 	needed_mb: u64,
 ) -> Result<Preflight, String> {
 	let paths = state.paths.clone();
 	tauri::async_runtime::spawn_blocking(move || {
 		let _com = win::Com::init();
-		ops::preflight(&paths, action, needed_mb.max(1) << 20, terminal, ffmpeg)
+		ops::preflight(&paths, action, needed_mb.max(1) << 20)
 	})
 	.await
 	.map_err(|e| e.to_string())
