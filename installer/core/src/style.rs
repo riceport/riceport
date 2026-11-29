@@ -169,15 +169,22 @@ mod tests {
 	}
 
 	#[test]
-	fn fresh_install_writes_global_and_a_named_rice() {
-		let root = tmp("fresh");
-		assert_eq!(write(&root, "end4pc", "scrolling").unwrap(), Outcome::Created);
-		let global = json(&root.join(GLOBAL_FILE));
-		assert_eq!(global["activeRice"], "end4pc");
-		assert_eq!(global["options"]["hyprland"]["general"]["layout"], "scrolling");
-		assert_eq!(json(&rice_config(&root, "end4pc"))["appearance"]["visualStyle"], "end4pc");
-		assert_eq!(read(&root).as_deref(), Some("end4pc"));
-		assert_eq!(read_layout(&root).as_deref(), Some("scrolling"));
+	fn fresh_install_preserves_every_environment_and_layout_choice() {
+		for style in STYLES {
+			for layout in LAYOUTS {
+				let root = tmp(&format!("fresh-{style}-{layout}"));
+				assert_eq!(write(&root, style, layout).unwrap(), Outcome::Created);
+				let global = json(&root.join(GLOBAL_FILE));
+				assert_eq!(global["activeRice"], style);
+				assert_eq!(global["options"]["hyprland"]["general"]["layout"], layout);
+				assert_eq!(json(&rice_config(&root, style))["appearance"]["visualStyle"], style);
+				assert_eq!(read(&root).as_deref(), Some(style));
+				assert_eq!(read_layout(&root).as_deref(), Some(layout));
+				let other = if style == "ii" { "end4pc" } else { "ii" };
+				assert!(!rice_config(&root, other).exists());
+				std::fs::remove_dir_all(root).unwrap();
+			}
+		}
 	}
 
 	#[test]

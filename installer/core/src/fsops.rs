@@ -53,6 +53,30 @@ pub fn remove_any(path: &Path) -> io::Result<()> {
 	Err(last.unwrap_or_else(|| io::Error::other("remove failed")))
 }
 
+/// A global Windows hook can leave mapped DLL images in unrelated processes.
+/// Isolate versioned hook copies first, then retry. Other shared assets
+/// (notably fonts) may also be open by unrelated processes. In that case the
+/// install manifest is removed, and the remaining directories are returned
+/// for deferred deletion after the next user sign-in.
+pub fn remove_install_with_park_fallback(install: &Path) -> io::Result<Vec<PathBuf>> {
+	if remove_any(install).is_ok() { return Ok(Vec::new()); }
+	let mut pending_paths = Vec::new();
+	let park = install.join("park");
+	if park.is_dir() {
+		let parent = install.parent().ok_or_else(|| io::Error::other("install folder has no parent"))?;
+		let pending = parent.join(format!("park.pending-clean-{}-{}", std::process::id(), crate::log::stamp()));
+		if std::fs::rename(&park, &pending).is_ok() {
+			pending_paths.push(pending);
+		}
+	}
+	if remove_any(install).is_err() && install.exists() {
+		let manifest = install.join("install-manifest.json");
+		remove_any(&manifest)?;
+		pending_paths.push(install.to_path_buf());
+	}
+	Ok(pending_paths)
+}
+
 pub fn rename_retry(from: &Path, to: &Path) -> io::Result<()> {
 	let mut last = None;
 	for attempt in 0..5 {
@@ -250,6 +274,58 @@ impl Swap {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn uninstall_without_park_cleans_app() {
+		let base = tmp("uninstall-no-park");
+		let install = base.join("app");
+		write(&install.join("qsw.exe"), "binary");
+		assert!(remove_install_with_park_fallback(&install).unwrap().is_empty());
+		assert!(!install.exists());
+		remove_any(&base).unwrap();
+	}
+
+	#[cfg(windows)]
+	#[test]
+	fn uninstall_isolates_mapped_park_copy_without_closing_owner() {
+		use windows::core::{HSTRING, PCWSTR};
+		use windows::Win32::System::LibraryLoader::LoadLibraryW;
+		#[link(name = "kernel32")]
+		unsafe extern "system" {
+			fn FreeLibrary(module: *mut std::ffi::c_void) -> i32;
+		}
+		let base = tmp("uninstall-locked-park");
+		let install = base.join("app");
+		let dll = install.join("park").join("qs-window-park-old.dll");
+		write(&install.join("qsw.exe"), "binary");
+		write(&install.join("install-manifest.json"), "{}");
+		let system_dll = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap().join("System32/version.dll");
+		std::fs::create_dir_all(dll.parent().unwrap()).unwrap();
+		std::fs::copy(&system_dll, &dll).unwrap();
+		let wide = HSTRING::from(dll.as_os_str());
+		let mapped = unsafe { LoadLibraryW(PCWSTR(wide.as_ptr())) }.unwrap();
+		let pending = remove_install_with_park_fallback(&install).unwrap().remove(0);
+		assert!(!install.exists());
+		assert!(pending.join(dll.file_name().unwrap()).exists());
+		assert_ne!(unsafe { FreeLibrary(mapped.0) }, 0);
+		remove_any(&base).unwrap();
+	}
+
+	#[cfg(windows)]
+	#[test]
+	fn uninstall_defers_unrelated_locked_asset_without_install_manifest() {
+		use std::os::windows::fs::OpenOptionsExt;
+		let base = tmp("uninstall-locked-font");
+		let install = base.join("app");
+		write(&install.join("install-manifest.json"), "{}");
+		write(&install.join("fonts/font.ttf"), "open font");
+		let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(install.join("fonts/font.ttf")).unwrap();
+		let pending = remove_install_with_park_fallback(&install).unwrap();
+		assert!(pending.contains(&install));
+		assert!(!install.join("install-manifest.json").exists());
+		drop(held);
+		remove_any(&base).unwrap();
+	}
 
 	fn tmp(name: &str) -> PathBuf {
 		let d = std::env::temp_dir().join(format!("iiw-fs-{}-{name}", std::process::id()));

@@ -351,6 +351,17 @@ mod tests {
 		}
 		assert!(info.has_setup_exe, "{path} has no {}", crate::SETUP_EXE);
 		assert!(info.arch.runs_on(arch::native()));
+
+		let mut zip = zip::ZipArchive::new(File::open(&info.path).unwrap()).unwrap();
+		for name in ["qs.exe", "qsw.exe", "qs-window-helper.exe", "qs-window-park.dll", "qs-dwm-clip-host.exe", "qs-dwm-clip.dll"] {
+			let entry = zip
+				.by_name(&format!("{}{name}", info.prefix))
+				.unwrap_or_else(|err| panic!("{path}: missing {name}: {err}"));
+			let mut header = Vec::new();
+			entry.take(4096).read_to_end(&mut header).unwrap();
+			assert_eq!(arch::pe_machine(&header).and_then(Arch::from_machine), Some(info.arch), "{path}: {name}");
+		}
+
 		let dir = Path::new(&path).parent().unwrap();
 		assert_eq!(find_offline(dir, arch::native()).as_deref(), Some(Path::new(&path)));
 	}

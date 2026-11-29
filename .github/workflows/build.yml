@@ -700,7 +700,7 @@ jobs:
           if-no-files-found: ignore
 
   release:
-    name: Publish the release
+    name: Prepare the release draft
     if: github.ref_type == 'tag'
     needs: [smoke, smoke-arm64]
     runs-on: ubuntu-latest
@@ -717,7 +717,7 @@ jobs:
           name: riceport-${{ env.ARTIFACT_REF }}-${{ github.run_number }}-arm64
           path: arm64
 
-      - name: Publish
+      - name: Create release draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -728,4 +728,4 @@ jobs:
           cp arm64/riceport-*-arm64.zip arm64/riceport-*-arm64.zip.sha256 assets/
           ls -l assets
           gh release create "$GITHUB_REF_NAME" assets/* --repo "$GITHUB_REPOSITORY" \
-            --title "Riceport $version" --generate-notes --verify-tag
+            --title "Riceport $version" --generate-notes --verify-tag --draft

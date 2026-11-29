@@ -94,7 +94,14 @@ impl Paths {
 		self.generic_cache().join("qmlcache")
 	}
 	pub fn program_dirs(&self) -> Vec<PathBuf> {
-		vec![self.shell.clone(), self.generic_cache(), self.logs_dir(), self.shell_new(), self.shell_old()]
+		vec![
+			self.shell.clone(),
+			self.generic_cache(),
+			self.logs_dir(),
+			self.shell_new(),
+			self.shell_old(),
+			self.root.join("symbols"),
+		]
 	}
 	pub fn user_data(&self) -> Vec<PathBuf> {
 		vec![self.rices.clone(), self.global_config(), self.user_dir(), self.state_dir()]

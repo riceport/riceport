@@ -5,6 +5,8 @@ use crate::startup::{xml_escape, TASK_PREFIX};
 
 pub const EXE: &str = "qs-window-helper.exe";
 pub const DLL: &str = "VirtualDesktopAccessor.dll";
+pub const DWM_HOST: &str = "qs-dwm-clip-host.exe";
+pub const DWM_DLL: &str = "qs-dwm-clip.dll";
 pub const INSTALL_ARG: &str = "--helper-install";
 pub const REMOVE_ARG: &str = "--helper-remove";
 pub const TASK_DESCRIPTION: &str = "Lets Riceport move and tile windows of apps that run as administrator.";
@@ -87,6 +89,8 @@ pub fn is_current(src_dir: &Path, sid: &str) -> bool {
 	let Some(dir) = program_dir() else { return false };
 	same_file(&src_dir.join(EXE), &dir.join(EXE))
 		&& same_file(&src_dir.join(DLL), &dir.join(DLL))
+		&& same_file(&src_dir.join(DWM_HOST), &dir.join(DWM_HOST))
+		&& same_file(&src_dir.join(DWM_DLL), &dir.join(DWM_DLL))
 		&& matches!(crate::win::task_enabled(&task_name(sid)), Ok(Some(true)))
 }
 
@@ -132,6 +136,8 @@ pub fn install(src_dir: &Path, user: &str, sid: &str) -> Result<(), String> {
 	std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
 	copy_retrying(&src_dir.join(EXE), &dir.join(EXE))?;
 	copy_retrying(&src_dir.join(DLL), &dir.join(DLL))?;
+	copy_retrying(&src_dir.join(DWM_HOST), &dir.join(DWM_HOST))?;
+	copy_retrying(&src_dir.join(DWM_DLL), &dir.join(DWM_DLL))?;
 	let exe = dir.join(EXE);
 	crate::win::register_task(&name, &task_xml(user, &exe.display().to_string()))?;
 	schtasks(&["/Run", "/TN", &name]);
@@ -145,10 +151,16 @@ pub fn remove(sid: &str) -> Result<(), String> {
 	}
 	let name = task_name(sid);
 	schtasks(&["/End", "/TN", &name]);
+	if let Some(dir) = program_dir() {
+		let host = dir.join(DWM_HOST);
+		if host.exists() {
+			let _ = crate::win::run(&host, &["--stop"], Duration::from_secs(15));
+		}
+	}
 	crate::win::delete_task(&name)?;
 	if let Some(dir) = program_dir() {
 		stop_running(&dir);
-		for file in [EXE, DLL] {
+		for file in [EXE, DLL, DWM_HOST, DWM_DLL] {
 			let path = dir.join(file);
 			if path.exists() {
 				std::fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;

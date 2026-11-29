@@ -2531,19 +2531,43 @@ pub fn uninstall(ctx: &mut Ctx, run: &RunOptions) -> bool {
 		ctx.begin("files");
 		let _ = fsops::remove_any(&ctx.paths.staging());
 		let _ = fsops::remove_any(&ctx.paths.previous());
-		if let Err(e) = fsops::remove_any(&ctx.paths.install_dir) {
-			let apps = restartmgr::describe(&restartmgr::locking(&[ctx.paths.install_dir.as_path()]));
-			let m2 = match apps {
-				Some(apps) => Msg::new(
-					"files_locked",
-					format!("Couldn't remove {}: close {apps} and try again", ctx.paths.install_dir.display()),
-				)
-				.with("apps", apps)
-				.with("error", e.to_string()),
-				None => io_msg("files_in_use", ctx.paths.install_dir.display(), e),
+		let deferred_cleanup = match fsops::remove_install_with_park_fallback(&ctx.paths.install_dir) {
+			Ok(pending) => pending,
+			Err(e) => {
+				let apps = restartmgr::describe(&restartmgr::locking(&[ctx.paths.install_dir.as_path()]));
+				let m2 = match apps {
+					Some(apps) => Msg::new(
+						"files_locked",
+						format!("Couldn't remove {}: close {apps} and try again", ctx.paths.install_dir.display()),
+					)
+					.with("apps", apps)
+					.with("error", e.to_string()),
+					None => io_msg("files_in_use", ctx.paths.install_dir.display(), e),
+				};
+				ctx.fail("files", &m2);
+				return Err(m2);
+			}
+		};
+		for (index, pending) in deferred_cleanup.iter().enumerate() {
+			const RUN_ONCE: &str = r"Software\Microsoft\Windows\CurrentVersion\RunOnce";
+			// RunOnce executes after the next logon, when injected images from this
+			// session have been released. No unrelated process is terminated.
+			let escaped = pending.to_string_lossy().replace('\'', "''");
+			// A user may reinstall before the next sign-in. Never delete that
+			// new installation along with files from the previous session.
+			let guard = if *pending == ctx.paths.install_dir {
+				format!("if (-not (Test-Path -LiteralPath '{escaped}\\install-manifest.json')) {{ ")
+			} else {
+				String::new()
 			};
-			ctx.fail("files", &m2);
-			return Err(m2);
+			let closing = if guard.is_empty() { "" } else { " }" };
+			let command = format!(
+				"powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command \"{guard}Remove-Item -LiteralPath '{escaped}' -Recurse -Force -ErrorAction SilentlyContinue{closing}\""
+			);
+			let name = format!("RiceportPendingCleanup{}", index + 1);
+			win::set_string(RUN_ONCE, &name, &command)
+				.map_err(|e| io_msg("cleanup_schedule_failed", pending.display(), e))?;
+			ctx.note(Msg::new("cleanup_next_logon", format!("Shared files still in use will be removed after the next sign-in: {}", pending.display())));
 		}
 		if let Some(key) = m.items.uninstall_key.take() {
 			let rel = key.strip_prefix("HKCU\\").unwrap_or(&key).to_string();
@@ -2565,6 +2589,8 @@ pub fn uninstall(ctx: &mut Ctx, run: &RunOptions) -> bool {
 }
 
 fn restore_look(ctx: &mut Ctx, m: &Manifest) {
+	// Uninstall runs on a worker thread; COM is initialized per-thread.
+	let _com = win::Com::init();
 	let autohide_owned = win::get_dword(win::QUICKSHELL_KEY, win::AUTOHIDE_OWNED) == Some(1);
 	let _ = win::delete_value(win::QUICKSHELL_KEY, win::AUTOHIDE_OWNED);
 	let Some(pre) = m.pre_install.clone() else {
