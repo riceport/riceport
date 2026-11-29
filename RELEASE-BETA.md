@@ -1,4 +1,4 @@
-# Riceport 0.1.0 — First public beta
+# Riceport 0.1.0-beta.2 — First public beta
 
 The first experimental release of Riceport for **Windows 11**. This beta includes a native Quickshell-based shell, the illogical-impulse and end4-pC environments, window tiling and animation, and experimental Windows desktop integration
 

@@ -84,13 +84,21 @@ fn same_file(a: &Path, b: &Path) -> bool {
 	}
 }
 
+fn same_optional_file(src: &Path, installed: &Path) -> bool {
+	if src.exists() {
+		same_file(src, installed)
+	} else {
+		!installed.exists()
+	}
+}
+
 /// Whether Program Files already holds this helper and its task is registered.
 pub fn is_current(src_dir: &Path, sid: &str) -> bool {
 	let Some(dir) = program_dir() else { return false };
 	same_file(&src_dir.join(EXE), &dir.join(EXE))
 		&& same_file(&src_dir.join(DLL), &dir.join(DLL))
-		&& same_file(&src_dir.join(DWM_HOST), &dir.join(DWM_HOST))
-		&& same_file(&src_dir.join(DWM_DLL), &dir.join(DWM_DLL))
+		&& same_optional_file(&src_dir.join(DWM_HOST), &dir.join(DWM_HOST))
+		&& same_optional_file(&src_dir.join(DWM_DLL), &dir.join(DWM_DLL))
 		&& matches!(crate::win::task_enabled(&task_name(sid)), Ok(Some(true)))
 }
 
@@ -118,6 +126,16 @@ fn copy_retrying(from: &Path, to: &Path) -> Result<(), String> {
 	Err(last)
 }
 
+fn copy_optional(from: &Path, to: &Path) -> Result<(), String> {
+	if from.exists() {
+		copy_retrying(from, to)
+	} else if to.exists() {
+		std::fs::remove_file(to).map_err(|e| format!("{}: {e}", to.display()))
+	} else {
+		Ok(())
+	}
+}
+
 fn schtasks(args: &[&str]) {
 	let Some(system) = std::env::var_os("SystemRoot") else { return };
 	let exe = PathBuf::from(system).join("System32").join("schtasks.exe");
@@ -136,8 +154,8 @@ pub fn install(src_dir: &Path, user: &str, sid: &str) -> Result<(), String> {
 	std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
 	copy_retrying(&src_dir.join(EXE), &dir.join(EXE))?;
 	copy_retrying(&src_dir.join(DLL), &dir.join(DLL))?;
-	copy_retrying(&src_dir.join(DWM_HOST), &dir.join(DWM_HOST))?;
-	copy_retrying(&src_dir.join(DWM_DLL), &dir.join(DWM_DLL))?;
+	copy_optional(&src_dir.join(DWM_HOST), &dir.join(DWM_HOST))?;
+	copy_optional(&src_dir.join(DWM_DLL), &dir.join(DWM_DLL))?;
 	let exe = dir.join(EXE);
 	crate::win::register_task(&name, &task_xml(user, &exe.display().to_string()))?;
 	schtasks(&["/Run", "/TN", &name]);
@@ -242,6 +260,27 @@ pub fn run_elevated(args: &[&str]) -> Elevated {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn arm64_without_dwm_binaries_does_not_require_x64_helpers() {
+		let base = std::env::temp_dir().join(format!("riceport-optional-dwm-{}", std::process::id()));
+		let src = base.join("src");
+		let dst = base.join("dst");
+		let _ = std::fs::remove_dir_all(&base);
+		std::fs::create_dir_all(&src).unwrap();
+		std::fs::create_dir_all(&dst).unwrap();
+		let source = src.join(DWM_DLL);
+		let target = dst.join(DWM_DLL);
+		assert!(same_optional_file(&source, &target));
+		std::fs::write(&target, b"stale x64").unwrap();
+		assert!(!same_optional_file(&source, &target));
+		copy_optional(&source, &target).unwrap();
+		assert!(!target.exists());
+		std::fs::write(&source, b"fresh x64").unwrap();
+		copy_optional(&source, &target).unwrap();
+		assert!(same_optional_file(&source, &target));
+		std::fs::remove_dir_all(&base).unwrap();
+	}
 
 	#[test]
 	fn quoting_keeps_paths_and_spaces() {

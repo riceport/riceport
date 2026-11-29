@@ -23,9 +23,14 @@ if [ "${SKIP_SETUP_BUILD:-}" != 1 ]; then
 	(cd "$IIW/installer" && cargo xwin build --release --target x86_64-pc-windows-msvc -p riceport-setup)
 fi
 [ -f "$SETUP" ] || { echo "no $SETUP" >&2; exit 1; }
-for entry in qsw.exe qs.exe qs-window-helper.exe qs-window-park.dll qs-dwm-clip-host.exe qs-dwm-clip.dll config/ii/shell.qml; do
+for entry in qsw.exe qs.exe qs-window-helper.exe qs-window-park.dll config/ii/shell.qml; do
 	[ -f "$SRC/$entry" ] || { echo "no $SRC/$entry" >&2; exit 1; }
 done
+if [ "$ARCH" = x64 ]; then
+	for entry in qs-dwm-clip-host.exe qs-dwm-clip.dll; do
+		[ -f "$SRC/$entry" ] || { echo "no $SRC/$entry" >&2; exit 1; }
+	done
+fi
 
 STAGE="$IIW/build/release-stage"
 rm -rf "$STAGE"

@@ -16,8 +16,10 @@ rm -rf "$D"
 "$IIW/tools/deploy.sh" "$D" "$QS_BUILD/qs.exe" "$QS_BUILD/qsw.exe" >/dev/null
 cp -f "$QS_BUILD/qs-window-helper.exe" "$D/qs-window-helper.exe"
 cp -f "$QS_BUILD/qs-window-park.dll" "$D/qs-window-park.dll"
-cp -f "$QS_BUILD/qs-dwm-clip-host.exe" "$D/qs-dwm-clip-host.exe"
-cp -f "$QS_BUILD/qs-dwm-clip.dll" "$D/qs-dwm-clip.dll"
+if [ "$ARCH" = x64 ]; then
+	cp -f "$QS_BUILD/qs-dwm-clip-host.exe" "$D/qs-dwm-clip-host.exe"
+	cp -f "$QS_BUILD/qs-dwm-clip.dll" "$D/qs-dwm-clip.dll"
+fi
 
 native_path() {
 	if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s\n' "$1"; fi

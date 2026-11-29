@@ -353,7 +353,11 @@ mod tests {
 		assert!(info.arch.runs_on(arch::native()));
 
 		let mut zip = zip::ZipArchive::new(File::open(&info.path).unwrap()).unwrap();
-		for name in ["qs.exe", "qsw.exe", "qs-window-helper.exe", "qs-window-park.dll", "qs-dwm-clip-host.exe", "qs-dwm-clip.dll"] {
+		let mut required = vec!["qs.exe", "qsw.exe", "qs-window-helper.exe", "qs-window-park.dll"];
+		if info.arch == Arch::X64 {
+			required.extend(["qs-dwm-clip-host.exe", "qs-dwm-clip.dll"]);
+		}
+		for name in required {
 			let entry = zip
 				.by_name(&format!("{}{name}", info.prefix))
 				.unwrap_or_else(|err| panic!("{path}: missing {name}: {err}"));
