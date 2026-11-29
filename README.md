@@ -23,7 +23,7 @@ Most Windows "rices" copy how a Linux desktop **looks**. Riceport brings the des
 The first environment is end-4's [illogical-impulse](https://github.com/end-4/dots-hyprland), together with pctrade's [end4-pC](https://github.com/pctrade/end4-pC). More are on the way.
 
 > [!IMPORTANT]
-> **First public x64 beta: 0.1.0-beta.2.** Download [riceport-setup.exe from GitHub Releases](https://github.com/riceport/riceport/releases/tag/v0.1.0-beta.2) to install from one executable on Windows 11 x64 with an Internet connection. The installer downloads and verifies the remaining files. ARM64 is not included in this beta. This is experimental software that modifies window and desktop behavior; see the beta notes before installing
+Download **Riceport Setup** for Windows 11 from [GitHub Releases](https://github.com/riceport/riceport/releases). Setup downloads and verifies the stable package for your PC. It can also use a compatible package ZIP placed next to it.
 
 ## Why Riceport
 

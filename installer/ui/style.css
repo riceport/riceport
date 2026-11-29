@@ -453,10 +453,8 @@ h2 { font-size: 22px; }
 .update-status.newer { background: var(--primary-container); color: var(--on-primary-container); }
 .update-status.same { background: var(--success-container); color: var(--success); }
 .update-status.older { background: var(--warn-container); color: var(--warn); }
-.card.preview-warn { background: color-mix(in srgb, var(--warn-container) 45%, var(--surface)); box-shadow: inset 0 0 0 1px var(--warn); }
 .preview-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px 4px; color: var(--warn); font-size: 17px; font-weight: 600; }
 .preview-head svg { width: 28px; height: 28px; flex: none; }
-.card.preview-warn .bullets { color: var(--on-surface); }
 .card.defender .preview-head { color: var(--primary); font-size: 15px; }
 .card.defender .preview-head svg { width: 24px; height: 24px; }
 .card.defender.blocked { box-shadow: inset 0 0 0 1px var(--warn); }
@@ -470,7 +468,6 @@ h2 { font-size: 22px; }
 .df-folder code { font-family: "Cascadia Mono", Consolas, monospace; flex: 1; min-width: 0; padding: 6px 10px; border-radius: 10px; background: var(--surface-high); font-size: 12px; color: var(--on-surface); word-break: break-all; user-select: text; }
 .df-actions { display: flex; gap: 8px; padding: 0 16px 14px; }
 .df-actions .mini-btn { display: inline-flex; align-items: center; gap: 6px; }
-.channel-group { padding: 4px 12px 12px; }
 .row-extra { font-size: 12px; margin-top: 3px; }
 .row-extra.warn { color: var(--warn); }
 .row-extra.ok { color: var(--success); }

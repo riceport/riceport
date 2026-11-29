@@ -154,8 +154,7 @@ pub fn latest(arch: Arch) -> Result<ReleaseInfo, Error> {
 	if let Some(r) = override_release(arch) {
 		return r;
 	}
-	let list = get_json(&format!("https://api.github.com/repos/{REPO}/releases?per_page=30"))?;
-	pick_latest(&list).map_or(Err(Error::NotFound), |json| parse_release(json, arch))
+	latest_stable(arch)
 }
 
 pub fn for_version(ver: &str, arch: Arch) -> Result<ReleaseInfo, Error> {
@@ -197,23 +196,6 @@ fn pick_stable(list: &serde_json::Value) -> Option<&serde_json::Value> {
 		}
 		let Some(ver) = version::Version::parse(tag) else { continue };
 		if best.as_ref().is_none_or(|(b, _)| ver > *b) {
-			best = Some((ver, json));
-		}
-	}
-	best.map(|(_, json)| json)
-}
-
-// A standalone beta setup must also discover public GitHub prereleases.
-// /releases/latest excludes them and makes a one-file beta installer unusable.
-fn pick_latest(list: &serde_json::Value) -> Option<&serde_json::Value> {
-	let mut best: Option<(version::Version, &serde_json::Value)> = None;
-	for json in list.as_array().into_iter().flatten() {
-		if json.get("draft").and_then(|v| v.as_bool()).unwrap_or(false) {
-			continue;
-		}
-		let tag = json.get("tag_name").and_then(|v| v.as_str()).unwrap_or_default();
-		let Some(ver) = version::Version::parse(tag) else { continue };
-		if best.as_ref().is_none_or(|(current, _)| ver > *current) {
 			best = Some((ver, json));
 		}
 	}
@@ -333,23 +315,6 @@ pub fn download(
 #[cfg(test)]
 mod tests {
 	use super::*;
-
-	#[test]
-	fn latest_includes_public_beta_but_never_drafts() {
-		let releases = serde_json::json!([
-			{"tag_name":"v0.1.0-beta.1","prerelease":true,"draft":false},
-			{"tag_name":"v0.1.0","prerelease":false,"draft":true},
-			{"tag_name":"v0.0.9","prerelease":false,"draft":false}
-		]);
-		assert_eq!(
-			pick_latest(&releases).and_then(|r| r["tag_name"].as_str()),
-			Some("v0.1.0-beta.1")
-		);
-		assert_eq!(
-			pick_stable(&releases).and_then(|r| r["tag_name"].as_str()),
-			Some("v0.0.9")
-		);
-	}
 
 	#[test]
 	fn stable_skips_previews_even_when_github_calls_them_latest() {

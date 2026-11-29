@@ -50,8 +50,6 @@
 		opts: null,
 		uopts: null,
 		force: false,
-		stable: false,
-		previewAccepted: false,
 		launch: true,
 		plan: [],
 		steps: {},
@@ -94,10 +92,6 @@
 	}
 
 	let toastTimer = 0;
-	function isPreview(v) {
-		return /-(?!fix\d+$)/i.test(String(v || "").replace(/^v/i, ""));
-	}
-
 	function toast(text) {
 		const el = $("#toast");
 		el.textContent = text;
@@ -198,7 +192,6 @@
 			S.opts = null;
 			S.uopts = null;
 			S.force = false;
-			S.previewAccepted = false;
 			S.launch = true;
 		}
 		renderWelcome();
@@ -291,18 +284,6 @@
 		</label>`;
 	}
 
-	function channelCard(action) {
-		if (!(info.setup_prerelease || info.stable) || (action !== "install" && action !== "update")) return "";
-		const items = ["preview", "stable"].map((c) => {
-			const on = (c === "stable") === S.stable;
-			return `<button type="button" class="method-opt${on ? " selected" : ""}" data-channel="${c}" role="radio" aria-checked="${on}">
-				<span class="method-dot"></span>
-				<span class="method-text"><span class="method-name">${esc(t(`ch_${c}`, { v: info.setup_version }))}</span><span class="method-sub">${esc(t(`ch_${c}_desc`))}</span></span>
-			</button>`;
-		}).join("");
-		return `<div class="card"><div class="card-title">${esc(t("card_channel"))}</div><div class="method-group channel-group" role="radiogroup">${items}</div></div>`;
-	}
-
 	function defenderCommand() {
 		return `Add-MpPreference -ExclusionPath ${(info.defender_folders || []).map((d) => `"${d}"`).join(", ")}`;
 	}
@@ -343,20 +324,6 @@
 			return true;
 		}
 		return false;
-	}
-
-	function previewCard(action) {
-		const v = sourceVersion(action);
-		if (!v || !isPreview(v)) return "";
-		return `<div class="card preview-warn">
-			<div class="preview-head">${icon("warn")}<span>${esc(t("pv_title", { v }))}</span></div>
-			<ul class="bullets">
-				<li>${esc(t("pv_b1"))}</li>
-				<li>${esc(t("pv_b2"))}</li>
-				<li>${esc(t("pv_b3"))}</li>
-			</ul>
-			${switchRow("accept_preview", "warn", t("pv_accept"), esc(t("pv_accept_desc")), S.previewAccepted, { caution: true })}
-		</div>`;
 	}
 
 	function sourceCard(action) {
@@ -417,19 +384,15 @@
 		if (a === "install") {
 			if (!S.opts) S.opts = defaultOpts();
 			const o = S.opts;
-			html += previewCard(a);
 			html += styleCard(o);
 			html += layoutCard(o);
 			html += aboutCard();
 			html += defenderCard(false);
-			html += channelCard(a);
 			if (!S.sources[a]?.value) html += sourceCard(a);
 			html += checksCard(a);
 		} else if (a === "update") {
 			if (!S.opts) S.opts = defaultOpts();
-			html += previewCard(a);
 			html += defenderCard(false);
-			html += channelCard(a);
 			html += sourceCard(a);
 			const v = sourceVersion(a);
 			if (v) {
@@ -490,7 +453,6 @@
 		let ok = pf && pf.value && !pf.value.blocked;
 		if (a !== "uninstall") ok = ok && src && src.value;
 		if (a === "update" && ok) ok = versionCmp(sourceVersion(a), info.installed.version) > 0 || S.force;
-		if (ok && a !== "uninstall" && a !== "repair" && isPreview(sourceVersion(a))) ok = S.previewAccepted;
 		go.disabled = !ok;
 		$("#options-note").textContent = pf && pf.value && pf.value.blocked ? t("blocked") : "";
 	}
@@ -498,7 +460,6 @@
 	function onSwitch(id, checked) {
 		if (id === "launch") S.launch = checked;
 		else if (id === "force") S.force = checked;
-		else if (id === "accept_preview") S.previewAccepted = checked;
 		else if (S.action === "uninstall") S.uopts[id] = checked;
 		if (id === "force") renderOptions();
 		else updateGo();
@@ -506,11 +467,10 @@
 
 	async function loadSource(action) {
 		const generation = requests.nextGeneration("source", action);
-		const stable = S.stable;
 		S.sources[action] = { loading: true };
 		if (S.page === "options") renderOptions();
 		try {
-			const value = await requests.enqueue(action, () => invoke("source", { action, stable }));
+			const value = await requests.enqueue(action, () => invoke("source", { action }));
 			if (!requests.isCurrent("source", action, generation)) return S.sources[action];
 			S.sources[action] = { value };
 		} catch (error) {
@@ -797,14 +757,6 @@
 				openZoom(zoom.dataset.zoom);
 				return;
 			}
-			const channel = e.target.closest("[data-channel]");
-			if (channel && (channel.dataset.channel === "stable") !== S.stable) {
-				S.stable = channel.dataset.channel === "stable";
-				S.previewAccepted = false;
-				S.force = false;
-				loadSource(S.action).then(() => loadPreflight(S.action));
-				return;
-			}
 			const style = e.target.closest("[data-style]");
 			if (style && S.opts && S.opts.visual_style !== style.dataset.style) {
 				S.opts.visual_style = style.dataset.style;
@@ -874,7 +826,6 @@
 	async function init() {
 		info = await invoke("info");
 		$("#windows-10-notice").hidden = !info.windows_10;
-		S.stable = !!info.stable;
 		lang = "en";
 		applyStatic();
 		wire();
