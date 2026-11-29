@@ -22,8 +22,8 @@ Most Windows "rices" copy how a Linux desktop **looks**. Riceport brings the des
 
 The first environment is end-4's [illogical-impulse](https://github.com/end-4/dots-hyprland), together with pctrade's [end4-pC](https://github.com/pctrade/end4-pC). More are on the way.
 
-> [!NOTE]
-> Riceport is in early development and **there's no release yet**: the setup is being reworked. Star the repo to follow along.
+> [!IMPORTANT]
+> **First public beta: 0.1.0-beta.1.** Download [riceport-setup.exe from GitHub Releases](https://github.com/riceport/riceport/releases/tag/v0.1.0-beta.1) to install from one executable on Windows 11 with an Internet connection. The installer downloads and verifies the remaining files. This is experimental software that modifies window and desktop behavior; see the beta notes before installing
 
 ## Why Riceport
 
@@ -51,8 +51,9 @@ The first environment is end-4's [illogical-impulse](https://github.com/end-4/do
 
 ## Roadmap
 
-- [ ] A new setup with its own look
-- [ ] First release
+- [x] A new setup with its own look
+- [x] First public beta
+- [ ] First stable release
 - [ ] More environments, starting with Caelestia
 
 ## Repositories
