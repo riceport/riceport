@@ -98,7 +98,9 @@ Both environments run side by side, with their own settings, panels and wallpape
 </p>
 
 > [!IMPORTANT]
-> Riceport changes desktop and window behavior using native Windows integrations. Review the [security information](#security--transparency) before installing. Development branches may contain changes that have not yet reached the published version.
+> Riceport 1.0.0 is currently unsigned. Windows may display a SmartScreen warning ("Windows protected your PC") or block execution through Smart App Control. Read the [security information](#security--transparency) before installing. Keep Windows security protections enabled.
+>
+> Riceport modifies native desktop behavior and may request administrator permission for its elevated components. Back up important settings before installing.
 
 Use Riceport Setup to uninstall. Some shared files may remain loaded until sign-out or restart; the uninstaller schedules cleanup where required.
 
@@ -127,8 +129,37 @@ Riceport makes deeper system-level changes than a conventional desktop theme. We
 
 Setup may request administrator permission for elevated components. Riceport can use a scheduled task for automatic startup. Release package checksums verify file integrity, but they are not a substitute for code signing or independent security review.
 
+### Windows security warnings
+
+Riceport 1.0.0 is distributed without a code-signing certificate. Depending on your Windows configuration, you may encounter:
+
+| Windows protection | What it means |
+| --- | --- |
+| Microsoft Defender SmartScreen | An unfamiliar download or publisher may trigger a reputation-based warning. This is not, by itself, a malware verdict or proof of safety. |
+| User Account Control (UAC) | Setup may request administrator privileges for native window integration; unsigned executables may show an unknown publisher. |
+| Smart App Control | Windows 11 may block execution of unsigned or insufficiently trusted binaries. |
+| Microsoft Defender Antivirus | A named threat detection or quarantine is distinct from a reputation warning and requires investigation. |
+
+See [Microsoft's explanation of SmartScreen reputation](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation).
+
 > [!WARNING]
-> Riceport's current builds are unsigned. On November 30, 2026, Microsoft Defender detected a development build of `qsw.exe` as `Trojan:Win32/Bearfoos.A!ml`. The cause has not yet been established. We are seeking a security review and will update this information as the investigation progresses. Do not ignore or disable security protections just to install Riceport.
+> On November 30, 2026, Microsoft Defender detected a development build of `qsw.exe` as `Trojan:Win32/Bearfoos.A!ml`. The cause has not yet been established. This is not a confirmed false positive, nor does it establish the detection status of every published binary. A stable version number does not imply a security audit.
+
+### Verifying your download
+
+Download only from the [official release](https://github.com/riceport/riceport/releases/tag/v1.0.0). GitHub publishes SHA-256 digests for the release assets, and the package ZIPs have accompanying checksum files. To check the installer in PowerShell, run:
+
+```powershell
+Get-FileHash .\riceport-setup.exe -Algorithm SHA256
+```
+
+The published installer SHA-256 for **v1.0.0** is:
+
+```text
+4641a023b96b4c3bb6e8978f564799ee66a858b214958d83b4990aad1650f0dc
+```
+
+A matching hash confirms that the downloaded file matches the published asset, not that it is free of vulnerabilities or malware. If Windows detects a threat or blocks execution, do not disable protections or add exclusions to install Riceport. Report the affected version, filename, SHA-256 and exact warning through the project's issue tracker. Suspected incorrect detections can also be submitted to [Microsoft Security Intelligence](https://www.microsoft.com/en-us/wdsi/filesubmission) for analysis.
 
 Code signing and release-specific security reports are planned, not currently guaranteed. Download only from the official [Riceport releases](https://github.com/riceport/riceport/releases). Report security concerns through [GitHub issues](https://github.com/riceport/riceport/issues); do not attach sensitive information publicly.
 
