@@ -11,6 +11,7 @@ The README has reserved media positions. The existing desktop-preview.webp is a 
 | end4-pc.webp | The other desktop environment at the same resolution | Still |
 | window-motion.gif | Optional real excerpt of window tiling and animated movement | 6–8 s |
 | launch-poster.webp | Optional still from the launch trailer, linked to the finished video | Still |
+| setup-options.webp | Real Riceport 1.0.0 installer environment-selection screen, captured in the Windows 11 test VM | Still, already available |
 
 ## Launch trailer
 

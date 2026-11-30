@@ -91,6 +91,12 @@ Both environments run side by side, with their own settings, panels and wallpape
 2. Download `riceport-setup.exe`
 3. Run Setup and choose an environment. Setup downloads the compatible package and verifies its SHA-256 checksum. For offline installation, place the matching package ZIP and `.sha256` file next to the setup executable
 
+<p align="center">
+  <img src="assets/showcase/setup-options.webp" alt="Riceport Setup 1.0.0 showing illogical-impulse and end4-pC" width="780">
+  <br>
+  <sub>Riceport Setup 1.0.0, captured on a Windows 11 test machine</sub>
+</p>
+
 > [!IMPORTANT]
 > Riceport changes desktop and window behavior using native Windows integrations. Review the [security information](#security--transparency) before installing. Development branches may contain changes that have not yet reached the published version.
 
