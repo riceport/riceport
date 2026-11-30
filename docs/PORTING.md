@@ -1,3 +1,5 @@
+> **Historical upstream documentation:** This file preserves the original Illogical Windows porting history and attribution. Dates, branches, release instructions, VM configuration, security guidance and project status describe upstream at the time of writing, not current Riceport practice. For current instructions see [HACKING.md](../HACKING.md) and [AGENTS.md](AGENTS.md).
+
 # ii-windows: porting notes
 
 Port of end-4's illogical-impulse (ii) to Windows 11. Two local forks:

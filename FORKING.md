@@ -1,22 +1,20 @@
-# Forking
+# Forking Riceport
 
-Illogical Windows is free software: the setup and the packaging scripts are GPL-3.0, ii for Windows is GPL-3.0 and Quickshell for Windows is LGPL-3.0. Anyone can fork, change and share them under those licenses, and nothing on this page takes those rights away. This page says which forks this project points people to and supports.
+Riceport is an independent fork of [Illogical Windows (ii-windows)](https://github.com/nunreasonable/ii-windows), built on Quickshell, end-4's illogical-impulse and pctrade's end4-pC. The packaging and dots repositories are GPL-3.0; the Quickshell fork is LGPL-3.0. You may fork, modify and redistribute the code under the applicable licenses.
 
-## Forks this project promotes
+## Independent projects and customizations
 
-Forks that add customizations on top of Illogical Windows, the way [end4-pC](https://github.com/pctrade/end4-pC) adds its look and features on top of illogical-impulse on Linux:
+You are welcome to build themes, additional environments, extensions or independently distributed forks. Riceport's issue tracker is for Riceport itself; issues specific to other projects belong in their own trackers.
 
-- They're installed on top of Illogical Windows. [nunreasonable/ii-windows](https://github.com/nunreasonable/ii-windows) is installed first, with its own setup, and the fork goes on top of it instead of replacing it.
-- They customize what's there (themes, presets, bar layouts, widgets, extra modules) instead of being an all-new shell or a separate install of their own.
+## Names, attribution and transparency
 
-Forks like that can be listed in the README and on the website, and talked about in this repo's issues and in the Discord. Forks that ship their own full install, or that are a new project rather than a customization, aren't listed or promoted here, and their problems can't be handled in this repo's issues.
+- Give independently distributed projects a distinct name and identity; do not imply official affiliation with Riceport or its upstream projects.
+- Preserve applicable copyright notices, licenses, and source-distribution obligations. See [THIRD-PARTY.md](THIRD-PARTY.md) and each component's license.
+- Identify Riceport and the relevant upstream projects when describing your fork.
+- Be transparent about substantial AI-assisted development. Riceport itself uses AI coding agents extensively alongside human direction and testing.
 
-## Names and credit
+These community guidelines do not impose additional restrictions on rights granted by the software licenses. The original project's own support and promotion policy is available in [ii-windows's FORKING.md](https://github.com/nunreasonable/ii-windows/blob/main/FORKING.md).
 
-- Don't present a fork as Illogical Windows or ii-windows itself, or make it look official (name, setup, icon). Give it its own name and say it's based on Illogical Windows, with a link.
-- Forks made or changed with an LLM keep the identification lines described at the end of [HACKING.md](HACKING.md#for-ai-agents-working-on-a-fork). A fork that removes them isn't listed, promoted or supported.
-- Keep the credits and the license files: end-4's illogical-impulse, pctrade's end4-pC, Quickshell and everything in [THIRD-PARTY.md](THIRD-PARTY.md).
+## Contributing
 
-## Getting a fork listed
-
-Open an issue with a link to the fork, what it adds, and how to install it on top of Illogical Windows.
+For changes intended for Riceport, see [HACKING.md](HACKING.md). Discuss substantial changes before implementing them.
