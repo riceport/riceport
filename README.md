@@ -122,7 +122,7 @@ Riceport makes deeper system-level changes than a conventional desktop theme. We
 Setup may request administrator permission for elevated components. Riceport can use a scheduled task for automatic startup. Release package checksums verify file integrity, but they are not a substitute for code signing or independent security review.
 
 > [!WARNING]
-> The first public beta is unsigned. On November 30, 2026, Microsoft Defender detected a development build of `qsw.exe` as `Trojan:Win32/Bearfoos.A!ml`. The cause has not yet been established. We are seeking a security review and will update this information as the investigation progresses. Do not ignore or disable security protections just to install Riceport.
+> Riceport's current builds are unsigned. On November 30, 2026, Microsoft Defender detected a development build of `qsw.exe` as `Trojan:Win32/Bearfoos.A!ml`. The cause has not yet been established. We are seeking a security review and will update this information as the investigation progresses. Do not ignore or disable security protections just to install Riceport.
 
 Code signing and release-specific security reports are planned, not currently guaranteed. Download only from the official [Riceport releases](https://github.com/riceport/riceport/releases). Report security concerns through [GitHub issues](https://github.com/riceport/riceport/issues); do not attach sensitive information publicly.
 
