@@ -13,6 +13,7 @@
 <p align="center">
   <a href="https://github.com/riceport/riceport/releases"><img src="https://img.shields.io/badge/Download-Riceport-F2BCD8?style=for-the-badge&logo=windows&labelColor=5635B5" alt="Download Riceport"></a>
   <a href="https://github.com/riceport/riceport/stargazers"><img src="https://img.shields.io/github/stars/riceport/riceport?style=for-the-badge&logo=github&color=F2BCD8&labelColor=5635B5" alt="GitHub stars"></a>
+  <a href="https://discord.gg/xzzdX2DJQR"><img src="https://img.shields.io/badge/Join-the_community-F2BCD8?style=for-the-badge&labelColor=5635B5" alt="Join the Riceport community"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-F2BCD8?style=for-the-badge&labelColor=5635B5" alt="GPL-3.0"></a>
 </p>
 
@@ -84,14 +85,14 @@ Both environments run side by side, with their own settings, panels and wallpape
 
 ## Installation
 
-**Windows 11 x64.** Riceport is experimental software; ARM64 is not included in the first public beta.
+**Windows 11 only.** Riceport 1.0.0 is packaged for x64 and ARM64. Native desktop integration depends on Windows internals and may behave differently between Windows builds.
 
 1. Open [GitHub Releases](https://github.com/riceport/riceport/releases) and read the notes for the version you are installing
 2. Download `riceport-setup.exe`
-3. Run Setup and follow the installation options. Setup downloads the compatible package and verifies its checksum. A matching local package ZIP can also be used
+3. Run Setup and choose an environment. Setup downloads the compatible package and verifies its SHA-256 checksum. For offline installation, place the matching package ZIP and `.sha256` file next to the setup executable
 
 > [!IMPORTANT]
-> Preview builds change native Windows desktop and window behavior. Read the [beta notes](RELEASE-BETA.md) and [security information](#security--transparency) before installing. The latest development work may not yet be included in the published release.
+> Riceport changes desktop and window behavior using native Windows integrations. Review the [security information](#security--transparency) before installing. Development branches may contain changes that have not yet reached the published version.
 
 Use Riceport Setup to uninstall. Some shared files may remain loaded until sign-out or restart; the uninstaller schedules cleanup where required.
 
@@ -131,7 +132,7 @@ Code signing and release-specific security reports are planned, not currently gu
 - [x] illogical-impulse and end4-pC environments
 - [x] First public beta and Riceport Setup
 - [ ] Complete behavioral parity with Hyprland and the original environments
-- [ ] First stable release
+- [x] Riceport 1.0.0 stable release
 - [ ] Release signing and further compatibility validation
 - [ ] More environments, starting with Caelestia
 

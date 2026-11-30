@@ -1,23 +1,20 @@
 # Riceport showcase — launch media
 
-The README has reserved media positions. The existing desktop-preview.webp is a genuine frame from a November 22 development recording, not evidence of the current compositor implementation. Replace it with fresh footage before the launch campaign.
+The README has reserved media positions. The existing desktop-preview.webp is a genuine frame from a November 22 development recording, not evidence of the current compositor implementation. Replace it with footage of the exact 1.0.0 build before promoting that build as the one shown.
 
 ## Capture list
 
 | Asset | Scene | Suggested duration |
 | --- | --- | --- |
-| desktop-preview.webp | Clean desktop, visible dock and bar, one or two well-chosen windows | Still |
-| window-motion.gif | Open, close, resize, tile, drag and restore ordinary Windows applications | 6–10 s |
-| illogical-impulse.webp | Full desktop with the illogical-impulse environment | Still |
-| end4-pc.webp | Same composition, end4-pC environment | Still |
-| workspaces.gif | Switch workspaces, open and close special workspace, show blur/acrylic | 5–8 s |
-| panels.webp | Launcher, sidebar or system controls with a clean desktop | Still |
-| settings.webp | Current Riceport settings, not the upstream installer | Still |
-| launch-poster.webp | A still from the launch trailer, linked to the published video | Still |
+| desktop-preview.webp | Windows desktop with two or three tiled and floating apps showing the window manager | Still, hero image |
+| desktop-clean.webp | Clean desktop showing the current bar, dock and wallpaper | Still |
+| end4-pc.webp | The other desktop environment at the same resolution | Still |
+| window-motion.gif | Optional real excerpt of window tiling and animated movement | 6–8 s |
+| launch-poster.webp | Optional still from the launch trailer, linked to the finished video | Still |
 
 ## Launch trailer
 
-45–60 seconds. Real captures, no simulated UI. Start with immediate movement, reveal Windows 11 in the first five seconds, show dynamic tiling and actual window transforms, then workspaces and shell environments. End with the Riceport mark, the claim and the repository URL.
+45 seconds, one continuous edit assembled from genuine captures, no simulated UI. Show window motion immediately, reveal Windows 11 in the first five seconds, demonstrate dynamic tiling and actual window transforms, then workspaces and the two shell environments. End with the Riceport mark, the claim and the repository URL.
 
 Record the current build in 1920×1080 or native monitor resolution at 60 fps or higher if supported. Preserve the full-speed motion in the source files. A 60 fps capture does not establish 144 Hz operation; keep high-refresh claims separate from footage unless measured. Use MP4 for the trailer and short optimized GIFs or animated WebP for README previews. Keep large videos outside the Git repository, for example on a release or a public video host.
 
