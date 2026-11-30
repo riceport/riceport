@@ -120,10 +120,10 @@ Riceport makes deeper system-level changes than a conventional desktop theme. We
 | --- | --- |
 | Native shell and window manager | [riceport/quickshell](https://github.com/riceport/quickshell) |
 | Shell configuration and environments | [riceport/dots](https://github.com/riceport/dots) |
-| Installer and packaging | [installer/](installer/) · [build/](build/) |
+| Installer and packaging | [installer/](installer/) · [tools/](tools/) |
 | Public build automation | [GitHub Actions](https://github.com/riceport/riceport/actions) · [workflow source](.github/workflows/build.yml) |
 | Third-party code and licenses | [THIRD-PARTY.md](THIRD-PARTY.md) |
-| External services and privacy | [PRIVACY.md](PRIVACY.md) (inherited documentation; Riceport-specific details are being reviewed) |
+| External services and privacy | [PRIVACY.md](PRIVACY.md) (known network-dependent features; not an exhaustive independent audit) |
 
 Setup may request administrator permission for elevated components. Riceport can use a scheduled task for automatic startup. Release package checksums verify file integrity, but they are not a substitute for code signing or independent security review.
 
