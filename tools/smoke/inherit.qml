@@ -7,7 +7,11 @@ FloatingWindow {
     color: "white"
     FontLoader {
         id: testFont
-        source: "file:///C:/ii-windows/smoketest/inherit/fonts/test.ttf"
+        source: Qt.resolvedUrl("inherit/fonts/test.ttf")
+        onStatusChanged: {
+            if (status === FontLoader.Ready)
+                console.warn("INHERIT FONT READY");
+        }
     }
     Text {
         anchors.centerIn: parent

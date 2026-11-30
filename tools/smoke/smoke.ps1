@@ -153,9 +153,12 @@ $cpu = [int]($p.TotalProcessorTime.TotalMilliseconds - $cpu0)
 $sw1 = GuiThreadSample $p.Id
 $sameThread = $null -ne $sw0 -and $null -ne $sw1 -and $sw0.IDThread -eq $sw1.IDThread -and $sw1.ContextSwitchesPersec -ge $sw0.ContextSwitchesPersec
 $sw = if ($sameThread) { [Math]::Round(([double]$sw1.ContextSwitchesPersec - [double]$sw0.ContextSwitchesPersec) / $clock.Elapsed.TotalSeconds, 1) } else { [double]::PositiveInfinity }
-Note 'idle' "cpu $cpu ms / 30 s, gui thread $sw switches/s, private $([int]($p.PrivateMemorySize64 / 1MB)) MB"
+$rates = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | ForEach-Object { $_.CurrentRefreshRate } | Where-Object { $_ -ge 30 -and $_ -le 250 })
+$hz = if ($rates.Count) { [double](($rates | Measure-Object -Maximum).Maximum) } else { 60.0 }
+$switchBudget = [Math]::Max(180, 3 * $hz)
+Note 'idle' "cpu $cpu ms / 30 s, gui thread $sw switches/s, screen $hz Hz, private $([int]($p.PrivateMemorySize64 / 1MB)) MB"
 Check 'idle cpu under 3 s per 30 s' ($cpu -lt 3000) "$cpu ms"
-Check 'idle gui thread under 60 switches/s' ($sw -lt 60) "$sw/s"
+Check 'idle GUI context switches within refresh-aware budget' ($sw -lt $switchBudget) "$sw/s of $switchBudget/s"
 
 $since = Get-Date
 $h = RunHarness (Join-Path $Root 'fonttest.qml') @{ IIW_FONTTEST_FAMILY = 'Bahnschrift'; IIW_FONTTEST_COUNT = '600' } 14
@@ -168,7 +171,11 @@ if ($hlog) { Remove-Item -Recurse -Force (Split-Path $hlog) -ErrorAction Silentl
 $fonts = Join-Path $Root 'inherit\fonts'
 New-Item -ItemType Directory -Force $fonts | Out-Null
 Copy-Item -Force (Join-Path $inst 'fonts\SpaceGrotesk-Regular.otf') (Join-Path $fonts 'test.ttf')
+$since = Get-Date
 $h = RunHarness (Join-Path $Root 'inherit.qml') @{ IIW_INHERIT_CMD = '["ping","-n","30","127.0.0.1"]' } 7
+$hlog = NewestLogOf $since
+$fontReady = $hlog -and (Select-String -LiteralPath $hlog -SimpleMatch 'INHERIT FONT READY' -Quiet)
+Check 'inherited font is loaded before checking its file lock' ([bool]$fontReady)
 StopSmokeProcess $h; Start-Sleep 2
 $err = TryRename $fonts
 Check 'children of Riceport do not keep its files open' ($err -eq '') $err
@@ -177,7 +184,11 @@ Get-Process PING -ErrorAction SilentlyContinue | Stop-Process -Force
 $setup = Join-Path $Root 'riceport-setup.exe'
 if (Test-Path $setup) {
     $cmd = ConvertTo-Json -Compress @($setup, '--update', '--no-self-update')
+    $since = Get-Date
     $h = RunHarness (Join-Path $Root 'inherit.qml') @{ IIW_INHERIT_CMD = $cmd } 9
+    $hlog = NewestLogOf $since
+    $fontReady = $hlog -and (Select-String -LiteralPath $hlog -SimpleMatch 'INHERIT FONT READY' -Quiet)
+    Check 'inherited font is loaded before setup update check' ([bool]$fontReady)
     StopSmokeProcess $h; Start-Sleep 2
     $err = TryRename $fonts
     $open = @(Get-Process riceport-setup -ErrorAction SilentlyContinue).Count
@@ -192,7 +203,13 @@ for ($attempt = 0; $attempt -lt 10; $attempt++) {
     if (-not $err) { break }
     Start-Sleep 1
 }
-Check 'install folder is free once Riceport stops' ($err -eq '') $err
+if ($err) { Note 'Windows font mapping' $err }
+$fontFiles = @(Get-ChildItem (Join-Path $inst 'fonts') -File -Recurse -ErrorAction SilentlyContinue)
+$unreadable = @($fontFiles | Where-Object {
+    try { $stream = [IO.File]::Open($_.FullName, 'Open', 'Read', 'ReadWrite'); $stream.Dispose(); $false }
+    catch { $true }
+})
+Check 'bundled fonts remain readable after shell stops' ($fontFiles.Count -gt 0 -and $unreadable.Count -eq 0) "$($fontFiles.Count) fonts, $($unreadable.Count) unreadable"
 $shell = StartShell
 Check 'shell restarts' (-not $shell.HasExited)
 

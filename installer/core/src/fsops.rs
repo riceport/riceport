@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 use std::ffi::OsString;
-use std::io;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -195,6 +195,43 @@ pub struct Swap {
 	pub staging: PathBuf,
 }
 
+fn contents_match(a: &Path, b: &Path) -> io::Result<bool> {
+	let a_meta = std::fs::symlink_metadata(a)?;
+	let b_meta = std::fs::symlink_metadata(b)?;
+	if a_meta.file_type().is_symlink() || b_meta.file_type().is_symlink() {
+		return Ok(false);
+	}
+	if a_meta.is_dir() && b_meta.is_dir() {
+		let entries = std::fs::read_dir(a)?.collect::<io::Result<Vec<_>>>()?;
+		if entries.len() != std::fs::read_dir(b)?.count() {
+			return Ok(false);
+		}
+		for entry in entries {
+			if !contents_match(&entry.path(), &b.join(entry.file_name()))? {
+				return Ok(false);
+			}
+		}
+		return Ok(true);
+	}
+	if !a_meta.is_file() || !b_meta.is_file() || a_meta.len() != b_meta.len() {
+		return Ok(false);
+	}
+	let mut old = std::fs::File::open(a)?;
+	let mut new = std::fs::File::open(b)?;
+	let mut old_buf = [0; 65536];
+	let mut new_buf = [0; 65536];
+	loop {
+		let n = old.read(&mut old_buf)?;
+		if n == 0 {
+			return Ok(true);
+		}
+		new.read_exact(&mut new_buf[..n])?;
+		if old_buf[..n] != new_buf[..n] {
+			return Ok(false);
+		}
+	}
+}
+
 impl Swap {
 	pub fn run(staging: &Path, target: &Path, previous: &Path, keep: &[&str]) -> io::Result<Swap> {
 		remove_any(previous)?;
@@ -209,10 +246,16 @@ impl Swap {
 		};
 		let incoming: HashSet<String> =
 			std::fs::read_dir(staging)?.flatten().map(|e| e.file_name().to_string_lossy().to_lowercase()).collect();
+		let keep_fonts = target.join("fonts").is_dir()
+			&& staging.join("fonts").is_dir()
+			&& contents_match(&target.join("fonts"), &staging.join("fonts")).unwrap_or(false);
 		let result = (|| -> io::Result<()> {
 			for e in std::fs::read_dir(target)?.collect::<Vec<_>>() {
 				let e = e?;
 				let lower = e.file_name().to_string_lossy().to_lowercase();
+				if keep_fonts && lower == "fonts" {
+					continue;
+				}
 				if !incoming.contains(&lower) && keep.iter().any(|k| k.eq_ignore_ascii_case(&lower)) {
 					continue;
 				}
@@ -222,6 +265,9 @@ impl Swap {
 			}
 			for e in std::fs::read_dir(staging)?.collect::<Vec<_>>() {
 				let e = e?;
+				if keep_fonts && e.file_name().to_string_lossy().eq_ignore_ascii_case("fonts") {
+					continue;
+				}
 				rename_retry(&e.path(), &target.join(e.file_name()))?;
 				swap.moved_in.push(e.file_name());
 			}
@@ -396,6 +442,47 @@ mod tests {
 
 	#[cfg(windows)]
 	#[test]
+		fn unchanged_fonts_do_not_block_update() {
+			use std::os::windows::fs::OpenOptionsExt;
+			let d = tmp("swap-unchanged-fonts");
+			let target = d.join("app");
+			let staging = d.join("staging");
+			let previous = d.join("previous");
+			write(&target.join("fonts").join("shared.ttf"), "same font");
+			write(&staging.join("fonts").join("shared.ttf"), "same font");
+			write(&target.join("qsw.exe"), "old");
+			write(&staging.join("qsw.exe"), "new");
+			let held = std::fs::OpenOptions::new().read(true).share_mode(1).open(target.join("fonts").join("shared.ttf")).unwrap();
+			let swap = Swap::run(&staging, &target, &previous, &[]).unwrap();
+			assert_eq!(std::fs::read_to_string(target.join("qsw.exe")).unwrap(), "new");
+			assert_eq!(std::fs::read_to_string(target.join("fonts").join("shared.ttf")).unwrap(), "same font");
+			swap.commit().unwrap();
+			drop(held);
+			remove_any(&d).unwrap();
+		}
+
+		#[cfg(windows)]
+		#[test]
+		fn changed_fonts_still_require_a_safe_swap() {
+			use std::os::windows::fs::OpenOptionsExt;
+			let d = tmp("swap-changed-fonts");
+			let target = d.join("app");
+			let staging = d.join("staging");
+			let previous = d.join("previous");
+			write(&target.join("fonts").join("shared.ttf"), "old font");
+			write(&staging.join("fonts").join("shared.ttf"), "new font");
+			write(&target.join("qsw.exe"), "old");
+			write(&staging.join("qsw.exe"), "new");
+			let held = std::fs::OpenOptions::new().read(true).share_mode(1).open(target.join("fonts").join("shared.ttf")).unwrap();
+			assert!(Swap::run(&staging, &target, &previous, &[]).is_err());
+			assert_eq!(std::fs::read_to_string(target.join("qsw.exe")).unwrap(), "old");
+			assert_eq!(std::fs::read_to_string(target.join("fonts").join("shared.ttf")).unwrap(), "old font");
+			drop(held);
+			remove_any(&d).unwrap();
+		}
+
+		#[cfg(windows)]
+		#[test]
 	fn locked_file_during_swap_keeps_everything() {
 		use std::os::windows::fs::OpenOptionsExt;
 		let d = tmp("swap-locked");
