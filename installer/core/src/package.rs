@@ -96,9 +96,7 @@ pub fn inspect(path: &Path) -> Result<PackageInfo, Error> {
 		ver = version::from_package_name(name).unwrap_or_default();
 	}
 	if ver.is_empty() {
-		return Err(Error::Invalid(
-			"the package has no VERSION file and its name isn't riceport-<version>.zip".into(),
-		));
+		return Err(Error::Invalid("the package has no VERSION file and its name isn't riceport-<version>.zip".into()));
 	}
 	let has_setup_exe = names.iter().any(|n| n.eq_ignore_ascii_case(&format!("{prefix}{}", crate::SETUP_EXE)));
 	let qsw = names.iter().find(|n| n.eq_ignore_ascii_case(&format!("{prefix}qsw.exe"))).cloned().unwrap_or_default();
@@ -361,6 +359,13 @@ mod tests {
 		if info.arch == Arch::X64 {
 			required.extend(["qs-dwm-clip-host.exe", "qs-dwm-clip.dll"]);
 		}
+		// Program Files hosts are installed out of app/, so their bundled C++
+		// runtimes must be present in the ZIP to make that copy self-contained.
+		required.extend(
+			crate::helper::VC_RUNTIME_DLLS
+				.into_iter()
+				.filter(|name| info.arch == Arch::X64 || *name != "vcruntime140_1.dll"),
+		);
 		for name in required {
 			let entry = zip
 				.by_name(&format!("{}{name}", info.prefix))

@@ -7,6 +7,16 @@ pub const EXE: &str = "qs-window-helper.exe";
 pub const DLL: &str = "VirtualDesktopAccessor.dll";
 pub const DWM_HOST: &str = "qs-dwm-clip-host.exe";
 pub const DWM_DLL: &str = "qs-dwm-clip.dll";
+// The helper and the native DWM clip host run from Program Files, not from
+// app/. Windows does not search app/ for their MSVC runtime dependencies.
+pub const VC_RUNTIME_DLLS: [&str; 6] = [
+	"msvcp140.dll",
+	"msvcp140_1.dll",
+	"msvcp140_2.dll",
+	"msvcp140_atomic_wait.dll",
+	"vcruntime140.dll",
+	"vcruntime140_1.dll",
+];
 pub const INSTALL_ARG: &str = "--helper-install";
 pub const REMOVE_ARG: &str = "--helper-remove";
 pub const TASK_DESCRIPTION: &str = "Lets Riceport move and tile windows of apps that run as administrator.";
@@ -99,11 +109,13 @@ pub fn is_current(src_dir: &Path, sid: &str) -> bool {
 		&& same_file(&src_dir.join(DLL), &dir.join(DLL))
 		&& same_optional_file(&src_dir.join(DWM_HOST), &dir.join(DWM_HOST))
 		&& same_optional_file(&src_dir.join(DWM_DLL), &dir.join(DWM_DLL))
+		&& VC_RUNTIME_DLLS.iter().all(|file| same_optional_file(&src_dir.join(file), &dir.join(file)))
 		&& matches!(crate::win::task_enabled(&task_name(sid)), Ok(Some(true)))
 }
 
 pub fn is_installed(sid: &str) -> bool {
-	program_dir().is_some_and(|d| d.join(EXE).exists()) || matches!(crate::win::task_enabled(&task_name(sid)), Ok(Some(_)))
+	program_dir().is_some_and(|d| d.join(EXE).exists())
+		|| matches!(crate::win::task_enabled(&task_name(sid)), Ok(Some(_)))
 }
 
 fn stop_running(dir: &Path) {
@@ -136,6 +148,20 @@ fn copy_optional(from: &Path, to: &Path) -> Result<(), String> {
 	}
 }
 
+fn copy_vc_runtime(src_dir: &Path, dest_dir: &Path) -> Result<(), String> {
+	if !src_dir.join("vcruntime140.dll").is_file() {
+		return Err(format!("{} is missing the bundled Visual C++ runtime", src_dir.display()));
+	}
+	for dll in VC_RUNTIME_DLLS {
+		copy_optional(&src_dir.join(dll), &dest_dir.join(dll))?;
+	}
+	Ok(())
+}
+
+fn host_runtime_available(dir: &Path) -> bool {
+	VC_RUNTIME_DLLS.iter().all(|dll| dir.join(dll).is_file())
+}
+
 fn schtasks(args: &[&str]) {
 	let Some(system) = std::env::var_os("SystemRoot") else { return };
 	let exe = PathBuf::from(system).join("System32").join("schtasks.exe");
@@ -156,6 +182,7 @@ pub fn install(src_dir: &Path, user: &str, sid: &str) -> Result<(), String> {
 	copy_retrying(&src_dir.join(DLL), &dir.join(DLL))?;
 	copy_optional(&src_dir.join(DWM_HOST), &dir.join(DWM_HOST))?;
 	copy_optional(&src_dir.join(DWM_DLL), &dir.join(DWM_DLL))?;
+	copy_vc_runtime(src_dir, &dir)?;
 	let exe = dir.join(EXE);
 	crate::win::register_task(&name, &task_xml(user, &exe.display().to_string()))?;
 	schtasks(&["/Run", "/TN", &name]);
@@ -172,13 +199,24 @@ pub fn remove(sid: &str) -> Result<(), String> {
 	if let Some(dir) = program_dir() {
 		let host = dir.join(DWM_HOST);
 		if host.exists() {
-			let _ = crate::win::run(&host, &["--stop"], Duration::from_secs(15));
+			// Repair installs made before the runtime was copied to Program Files.
+			// Never launch a host missing its local DLLs: Windows would show a modal
+			// loader error that can hold the uninstall open indefinitely.
+			let source = crate::win::detect_paths().install_dir;
+			for dll in VC_RUNTIME_DLLS {
+				if !dir.join(dll).exists() && source.join(dll).is_file() {
+					let _ = copy_retrying(&source.join(dll), &dir.join(dll));
+				}
+			}
+			if host_runtime_available(&dir) {
+				let _ = crate::win::run(&host, &["--stop"], Duration::from_secs(15));
+			}
 		}
 	}
 	crate::win::delete_task(&name)?;
 	if let Some(dir) = program_dir() {
 		stop_running(&dir);
-		for file in [EXE, DLL, DWM_HOST, DWM_DLL] {
+		for file in [EXE, DLL, DWM_HOST, DWM_DLL].into_iter().chain(VC_RUNTIME_DLLS) {
 			let path = dir.join(file);
 			if path.exists() {
 				std::fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -245,7 +283,11 @@ pub fn run_elevated(args: &[&str]) -> Elevated {
 		..Default::default()
 	};
 	if let Err(e) = unsafe { ShellExecuteExW(&mut info) } {
-		return if e.code() == ERROR_CANCELLED.to_hresult() { Elevated::Cancelled } else { Elevated::Failed(e.message()) };
+		return if e.code() == ERROR_CANCELLED.to_hresult() {
+			Elevated::Cancelled
+		} else {
+			Elevated::Failed(e.message())
+		};
 	}
 	if info.hProcess.is_invalid() {
 		return Elevated::Failed("no process".into());
@@ -260,6 +302,24 @@ pub fn run_elevated(args: &[&str]) -> Elevated {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn helper_copies_runtime_beside_native_executables() {
+		let base = std::env::temp_dir().join(format!("riceport-helper-vc-runtime-{}", std::process::id()));
+		let src = base.join("app");
+		let dst = base.join("program-files");
+		let _ = std::fs::remove_dir_all(&base);
+		std::fs::create_dir_all(&src).unwrap();
+		std::fs::create_dir_all(&dst).unwrap();
+		assert!(copy_vc_runtime(&src, &dst).is_err());
+		for dll in VC_RUNTIME_DLLS {
+			std::fs::write(src.join(dll), format!("runtime {dll}")).unwrap();
+		}
+		copy_vc_runtime(&src, &dst).unwrap();
+		assert!(host_runtime_available(&dst));
+		assert!(VC_RUNTIME_DLLS.iter().all(|dll| same_file(&src.join(dll), &dst.join(dll))));
+		std::fs::remove_dir_all(&base).unwrap();
+	}
 
 	#[test]
 	fn arm64_without_dwm_binaries_does_not_require_x64_helpers() {

@@ -59,7 +59,9 @@ pub fn remove_any(path: &Path) -> io::Result<()> {
 /// install manifest is removed, and the remaining directories are returned
 /// for deferred deletion after the next user sign-in.
 pub fn remove_install_with_park_fallback(install: &Path) -> io::Result<Vec<PathBuf>> {
-	if remove_any(install).is_ok() { return Ok(Vec::new()); }
+	if remove_any(install).is_ok() {
+		return Ok(Vec::new());
+	}
 	let mut pending_paths = Vec::new();
 	let park = install.join("park");
 	if park.is_dir() {
@@ -442,47 +444,49 @@ mod tests {
 
 	#[cfg(windows)]
 	#[test]
-		fn unchanged_fonts_do_not_block_update() {
-			use std::os::windows::fs::OpenOptionsExt;
-			let d = tmp("swap-unchanged-fonts");
-			let target = d.join("app");
-			let staging = d.join("staging");
-			let previous = d.join("previous");
-			write(&target.join("fonts").join("shared.ttf"), "same font");
-			write(&staging.join("fonts").join("shared.ttf"), "same font");
-			write(&target.join("qsw.exe"), "old");
-			write(&staging.join("qsw.exe"), "new");
-			let held = std::fs::OpenOptions::new().read(true).share_mode(1).open(target.join("fonts").join("shared.ttf")).unwrap();
-			let swap = Swap::run(&staging, &target, &previous, &[]).unwrap();
-			assert_eq!(std::fs::read_to_string(target.join("qsw.exe")).unwrap(), "new");
-			assert_eq!(std::fs::read_to_string(target.join("fonts").join("shared.ttf")).unwrap(), "same font");
-			swap.commit().unwrap();
-			drop(held);
-			remove_any(&d).unwrap();
-		}
+	fn unchanged_fonts_do_not_block_update() {
+		use std::os::windows::fs::OpenOptionsExt;
+		let d = tmp("swap-unchanged-fonts");
+		let target = d.join("app");
+		let staging = d.join("staging");
+		let previous = d.join("previous");
+		write(&target.join("fonts").join("shared.ttf"), "same font");
+		write(&staging.join("fonts").join("shared.ttf"), "same font");
+		write(&target.join("qsw.exe"), "old");
+		write(&staging.join("qsw.exe"), "new");
+		let held =
+			std::fs::OpenOptions::new().read(true).share_mode(1).open(target.join("fonts").join("shared.ttf")).unwrap();
+		let swap = Swap::run(&staging, &target, &previous, &[]).unwrap();
+		assert_eq!(std::fs::read_to_string(target.join("qsw.exe")).unwrap(), "new");
+		assert_eq!(std::fs::read_to_string(target.join("fonts").join("shared.ttf")).unwrap(), "same font");
+		swap.commit().unwrap();
+		drop(held);
+		remove_any(&d).unwrap();
+	}
 
-		#[cfg(windows)]
-		#[test]
-		fn changed_fonts_still_require_a_safe_swap() {
-			use std::os::windows::fs::OpenOptionsExt;
-			let d = tmp("swap-changed-fonts");
-			let target = d.join("app");
-			let staging = d.join("staging");
-			let previous = d.join("previous");
-			write(&target.join("fonts").join("shared.ttf"), "old font");
-			write(&staging.join("fonts").join("shared.ttf"), "new font");
-			write(&target.join("qsw.exe"), "old");
-			write(&staging.join("qsw.exe"), "new");
-			let held = std::fs::OpenOptions::new().read(true).share_mode(1).open(target.join("fonts").join("shared.ttf")).unwrap();
-			assert!(Swap::run(&staging, &target, &previous, &[]).is_err());
-			assert_eq!(std::fs::read_to_string(target.join("qsw.exe")).unwrap(), "old");
-			assert_eq!(std::fs::read_to_string(target.join("fonts").join("shared.ttf")).unwrap(), "old font");
-			drop(held);
-			remove_any(&d).unwrap();
-		}
+	#[cfg(windows)]
+	#[test]
+	fn changed_fonts_still_require_a_safe_swap() {
+		use std::os::windows::fs::OpenOptionsExt;
+		let d = tmp("swap-changed-fonts");
+		let target = d.join("app");
+		let staging = d.join("staging");
+		let previous = d.join("previous");
+		write(&target.join("fonts").join("shared.ttf"), "old font");
+		write(&staging.join("fonts").join("shared.ttf"), "new font");
+		write(&target.join("qsw.exe"), "old");
+		write(&staging.join("qsw.exe"), "new");
+		let held =
+			std::fs::OpenOptions::new().read(true).share_mode(1).open(target.join("fonts").join("shared.ttf")).unwrap();
+		assert!(Swap::run(&staging, &target, &previous, &[]).is_err());
+		assert_eq!(std::fs::read_to_string(target.join("qsw.exe")).unwrap(), "old");
+		assert_eq!(std::fs::read_to_string(target.join("fonts").join("shared.ttf")).unwrap(), "old font");
+		drop(held);
+		remove_any(&d).unwrap();
+	}
 
-		#[cfg(windows)]
-		#[test]
+	#[cfg(windows)]
+	#[test]
 	fn locked_file_during_swap_keeps_everything() {
 		use std::os::windows::fs::OpenOptionsExt;
 		let d = tmp("swap-locked");
