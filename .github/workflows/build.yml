@@ -740,4 +740,4 @@ jobs:
             "assets/riceport-${version}-arm64.zip" \
             "assets/riceport-${version}-arm64.zip.sha256" \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Riceport $version" --notes-file RELEASE-1.0.0.md --verify-tag
+            --title "Riceport $version" --notes-file "RELEASE-$version.md" --verify-tag --latest
