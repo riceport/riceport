@@ -191,15 +191,19 @@ fn zip_time(t: zip::DateTime) -> Option<std::time::SystemTime> {
 	std::time::UNIX_EPOCH.checked_add(std::time::Duration::from_secs(secs))
 }
 
-pub fn find_offline(dir: &Path, native: Arch) -> Option<PathBuf> {
+pub fn find_offline(dir: &Path, native: Arch, want_version: Option<&str>) -> Option<PathBuf> {
 	let mut best: Option<((version::Version, bool), PathBuf)> = None;
 	for entry in std::fs::read_dir(dir).ok()?.flatten() {
 		let name = entry.file_name().to_string_lossy().to_string();
 		let Some((v, a)) = version::package_name_parts(&name) else { continue };
-		let Some(v) = version::Version::parse(&v) else { continue };
-		if !a.runs_on(native) || !entry.path().is_file() {
+		let matches_version = match want_version {
+			Some(wanted) => version::same(wanted, &v),
+			None => !version::is_prerelease(&v),
+		};
+		if !matches_version || !a.runs_on(native) || !entry.path().is_file() {
 			continue;
 		}
+		let Some(v) = version::Version::parse(&v) else { continue };
 		let key = (v, a == native);
 		if best.as_ref().is_none_or(|(b, _)| key > *b) {
 			best = Some((key, entry.path()));
@@ -262,7 +266,7 @@ mod tests {
 		assert_eq!(last, info.unpacked_size);
 		assert_eq!(std::fs::read(out.join("config").join("ii").join("shell.qml")).unwrap(), b"import QtQuick");
 		assert_eq!(info.arch, Arch::X64);
-		assert_eq!(find_offline(&d, Arch::X64).unwrap(), zip_path);
+		assert_eq!(find_offline(&d, Arch::X64, None).unwrap(), zip_path);
 		std::fs::remove_dir_all(&d).unwrap();
 	}
 
@@ -367,7 +371,7 @@ mod tests {
 		}
 
 		let dir = Path::new(&path).parent().unwrap();
-		assert_eq!(find_offline(dir, arch::native()).as_deref(), Some(Path::new(&path)));
+		assert_eq!(find_offline(dir, arch::native(), None).as_deref(), Some(Path::new(&path)));
 	}
 
 	#[test]
@@ -378,17 +382,22 @@ mod tests {
 		touch("riceport-26.1.2.0-arm64.zip");
 		touch("riceport-26.1.1.0-arm64.zip");
 		touch("riceport-setup.exe");
-		assert_eq!(find_offline(&d, Arch::X64).unwrap(), d.join("riceport-26.1.2.0.zip"));
-		assert_eq!(find_offline(&d, Arch::Arm64).unwrap(), d.join("riceport-26.1.2.0-arm64.zip"));
+		touch("riceport-26.1.4.0-beta.1.zip");
+		assert_eq!(
+			find_offline(&d, Arch::X64, Some("26.1.4.0-beta.1")).unwrap(),
+			d.join("riceport-26.1.4.0-beta.1.zip")
+		);
+		assert_eq!(find_offline(&d, Arch::X64, None).unwrap(), d.join("riceport-26.1.2.0.zip"));
+		assert_eq!(find_offline(&d, Arch::Arm64, None).unwrap(), d.join("riceport-26.1.2.0-arm64.zip"));
 		touch("riceport-26.1.3.0.zip");
 		assert_eq!(
-			find_offline(&d, Arch::Arm64).unwrap(),
+			find_offline(&d, Arch::Arm64, None).unwrap(),
 			d.join("riceport-26.1.3.0.zip"),
 			"a newer x64 beats an older arm64"
 		);
 		std::fs::remove_file(d.join("riceport-26.1.2.0.zip")).unwrap();
 		std::fs::remove_file(d.join("riceport-26.1.3.0.zip")).unwrap();
-		assert_eq!(find_offline(&d, Arch::X64), None, "an x64 PC never picks an arm64 package");
+		assert_eq!(find_offline(&d, Arch::X64, None), None, "an x64 PC never picks an arm64 package");
 		std::fs::remove_dir_all(&d).unwrap();
 	}
 }

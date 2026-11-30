@@ -88,6 +88,7 @@ fn relaunch_from_temp(exe: &Path, paths: &Paths) -> bool {
 }
 
 struct AppState {
+	origin: Option<PathBuf>,
 	args: Args,
 	paths: Paths,
 	session: PathBuf,
@@ -137,8 +138,6 @@ struct Info {
 	readme_en: String,
 	readme_pt: String,
 	page: Option<String>,
-	stable: bool,
-	setup_prerelease: bool,
 	installed: Option<InstalledInfo>,
 	manifest_error: Option<String>,
 	offline: Option<OfflineInfo>,
@@ -204,8 +203,6 @@ fn info(state: tauri::State<'_, AppState>) -> Info {
 		readme_en: readme::to_html(README_EN),
 		readme_pt: readme::to_html(README_PT),
 		page: state.args.page.clone(),
-		stable: state.args.stable,
-		setup_prerelease: version::is_prerelease(SETUP_VERSION),
 		unmanaged_files: installed.is_none() && p.qsw_exe().exists(),
 		installed,
 		manifest_error,
@@ -311,13 +308,11 @@ async fn self_update(app: AppHandle, state: tauri::State<'_, AppState>) -> Resul
 }
 
 #[tauri::command]
-async fn source(state: tauri::State<'_, AppState>, action: Action, stable: bool) -> Result<Source, Msg> {
-	let offline = state.offline.clone();
+async fn source(state: tauri::State<'_, AppState>, action: Action) -> Result<Source, Msg> {
 	let explicit = state.args.package.is_some();
 	let manifest = Manifest::load(&state.paths.manifest()).ok().flatten();
 	let want = match action {
 		Action::Repair => manifest.as_ref().map(|m| m.version.clone()),
-		_ if version::is_prerelease(SETUP_VERSION) => Some(SETUP_VERSION.to_string()),
 		_ => None,
 	};
 	let native = arch::native();
@@ -325,7 +320,14 @@ async fn source(state: tauri::State<'_, AppState>, action: Action, stable: bool)
 		Action::Update | Action::Repair => manifest.as_ref().map_or(native, |m| m.update_arch(native)),
 		_ => native,
 	};
-	let stable = stable && matches!(action, Action::Install | Action::Update);
+	let stable = state.args.stable && matches!(action, Action::Install | Action::Update);
+	let offline = match want.as_deref() {
+		Some(ver) if !explicit => state
+			.origin
+			.as_deref()
+			.and_then(|dir| package::find_offline(dir, native, Some(ver))),
+		_ => state.offline.clone(),
+	};
 	let src = tauri::async_runtime::spawn_blocking(move || {
 		if stable {
 			ops::resolve_stable(wanted_arch)
@@ -552,7 +554,7 @@ fn main() {
 		}
 	}
 	let native = arch::native();
-	let offline = args.package.clone().or_else(|| origin.as_deref().and_then(|d| package::find_offline(d, native)));
+	let offline = args.package.clone().or_else(|| origin.as_deref().and_then(|d| package::find_offline(d, native, None)));
 	if let Some(p) = &offline {
 		match package::inspect(p) {
 			Err(e) => offline_error = Some(format!("{}: {e}", p.display())),
@@ -566,6 +568,7 @@ fn main() {
 	let offline = if offline_error.is_some() { None } else { offline };
 
 	let state = AppState {
+	origin,
 		args,
 		paths,
 		session: session.clone(),

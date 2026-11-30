@@ -3,7 +3,7 @@ name: Build
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'release-*-rc']
     tags: ["v*"]
   pull_request:
     branches: [main]
@@ -146,6 +146,15 @@ jobs:
           tools/deploy-ii.sh
           tools/release.sh
           (cd dist/release && sha256sum riceport-setup.exe riceport-*.zip)
+
+      - name: Generate the QML compile check from the locked dots
+        run: python tools/qml-compile-check.py ii > build/compilecheck.qml
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qml-compilecheck-${{ github.run_number }}
+          path: build/compilecheck.qml
+          if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
         with:
@@ -594,14 +603,6 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      - name: Check out Riceport dots at the locked commit
-        run: |
-          read -r name url sha < <(grep '^ii ' sources.lock)
-          git init -q ii
-          git -C ii fetch -q --depth 1 "$url" "$sha"
-          git -C ii -c core.symlinks=false checkout -q FETCH_HEAD
-          git -C ii submodule update -q --init --recursive
-
       - uses: actions/download-artifact@v4
         with:
           name: riceport-${{ env.ARTIFACT_REF }}-${{ github.run_number }}
@@ -620,8 +621,10 @@ jobs:
           IIW_EXPECT_NATIVE_ARCH=${{ matrix.native }} IIW_EXPECT_PACKAGE_ARCH=x64 IIW_TEST_PACKAGE="$(cygpath -w "$PWD/$zip")" \
             setup/iiw-setup-core-tests.exe arch:: package::tests::release_package_on_this_runner
 
-      - name: List every QML file for the compile check
-        run: python tools/qml-compile-check.py ii > pkg/compilecheck.qml
+      - uses: actions/download-artifact@v4
+        with:
+          name: qml-compilecheck-${{ github.run_number }}
+          path: pkg
 
       - name: Smoke test
         shell: powershell
@@ -655,14 +658,6 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      - name: Check out Riceport dots at the locked commit
-        run: |
-          read -r name url sha < <(grep '^ii ' sources.lock)
-          git init -q ii
-          git -C ii fetch -q --depth 1 "$url" "$sha"
-          git -C ii -c core.symlinks=false checkout -q FETCH_HEAD
-          git -C ii submodule update -q --init --recursive
-
       - uses: actions/download-artifact@v4
         with:
           name: riceport-${{ env.ARTIFACT_REF }}-${{ github.run_number }}-arm64
@@ -681,8 +676,10 @@ jobs:
           IIW_EXPECT_NATIVE_ARCH=arm64 IIW_EXPECT_PACKAGE_ARCH=arm64 IIW_TEST_PACKAGE="$(cygpath -w "$PWD/$zip")" \
             setup/iiw-setup-core-tests.exe arch:: package::tests::release_package_on_this_runner
 
-      - name: List every QML file for the compile check
-        run: python tools/qml-compile-check.py ii > pkg/compilecheck.qml
+      - uses: actions/download-artifact@v4
+        with:
+          name: qml-compilecheck-${{ github.run_number }}
+          path: pkg
 
       - name: Smoke test
         shell: powershell
@@ -701,13 +698,15 @@ jobs:
           if-no-files-found: ignore
 
   release:
-    name: Publish beta release
+    name: Prepare stable release draft
     if: github.ref_type == 'tag'
     needs: [smoke, smoke-arm64]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           name: riceport-${{ env.ARTIFACT_REF }}-${{ github.run_number }}
@@ -718,10 +717,14 @@ jobs:
           name: riceport-${{ env.ARTIFACT_REF }}-${{ github.run_number }}-arm64
           path: arm64
 
-      - name: Publish prerelease
+      - name: Create stable release draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [[ "$GITHUB_REF_NAME" != "v$(tr -d '[:space:]' < VERSION)" || ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Release tag must match the stable version in VERSION" >&2
+            exit 1
+          fi
           version="${GITHUB_REF_NAME#v}"
           mkdir -p assets
           cp x64/riceport-setup.exe assets/
@@ -729,4 +732,4 @@ jobs:
           cp arm64/riceport-*-arm64.zip arm64/riceport-*-arm64.zip.sha256 assets/
           ls -l assets
           gh release create "$GITHUB_REF_NAME" assets/* --repo "$GITHUB_REPOSITORY" \
-            --title "Riceport $version (Beta)" --notes-file RELEASE-BETA.md --verify-tag --prerelease
+            --title "Riceport $version" --generate-notes --verify-tag --draft

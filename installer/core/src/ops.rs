@@ -138,7 +138,10 @@ pub fn resolve_source(
 			let name = p.file_name().unwrap_or_default().to_string_lossy();
 			return Err(wrong_arch_msg(&name, info.arch, native));
 		}
-		let use_it = want_version.is_none_or(|v| version::same(v, &info.version));
+		let use_it = match want_version {
+			Some(ver) => version::same(ver, &info.version),
+			None => explicit || !version::is_prerelease(&info.version),
+		};
 		if use_it {
 			if !explicit && want_version.is_none() {
 				if let Ok(release) = release::latest(wanted_arch) {

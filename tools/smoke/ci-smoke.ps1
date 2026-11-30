@@ -40,7 +40,11 @@ $exeArch = switch ($exeMachine) { 0x8664 { 'x64' } 0xAA64 { 'arm64' } default { 
 
 $env:IIW_ROOT = $Work
 $ErrorActionPreference = 'Continue'
-$out = & (Join-Path $stage 'smoke.ps1') -Root $stage 2>&1 | ForEach-Object { "$_" }
+try {
+    $out = & (Join-Path $stage 'smoke.ps1') -Root $stage 2>&1 | ForEach-Object { "$_" }
+} catch {
+    $out = @("FAIL  smoke test aborted  ($($_.Exception.Message))")
+}
 $lines = @("INFO  machine  $machine (PowerShell process $arch), qsw.exe $exeArch") + $out
 $lines | ForEach-Object { $_ }
 if ($Output) { [IO.File]::WriteAllLines($Output, $lines) }
@@ -48,11 +52,6 @@ if ($Output) { [IO.File]::WriteAllLines($Output, $lines) }
 Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Riceport\logs\by-id') -Recurse -Filter log.log -ErrorAction SilentlyContinue |
     ForEach-Object { Copy-Item $_.FullName (Join-Path $Work ("logs\" + $_.Directory.Name + '.log')) -ErrorAction SilentlyContinue }
 
-$runnerLimits = @('region screenshot captured (async)', 'install folder is free once Riceport stops')
-$failed = @($out | Where-Object { $_ -like 'FAIL  *' } | ForEach-Object { ($_ -replace '^FAIL  ', '') -replace '  \(.*$', '' })
-$known = @($failed | Where-Object { $runnerLimits -contains $_ })
-$real = @($failed | Where-Object { $runnerLimits -notcontains $_ })
-if ($known.Count) { "NOTE  failing because of the CI runner, not Riceport (elevated session, virtual display): " + ($known -join '; ') }
-if (-not ($out -match '^RESULT: ')) { "no smoke result"; exit 1 }
-if ($real.Count) { exit 1 }
+if (-not ($out -contains 'RESULT: all passed')) { Write-Output 'Smoke test did not pass all checks'; exit 1 }
+if (@($out | Where-Object { $_ -like 'FAIL  *' }).Count) { exit 1 }
 exit 0

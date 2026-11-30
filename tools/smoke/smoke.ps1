@@ -36,8 +36,26 @@ function NewestLogOf([datetime]$since) {
     Get-ChildItem $runRoot -Directory -ErrorAction SilentlyContinue | Where-Object { $_.CreationTime -ge $since } |
         Sort-Object CreationTime -Descending | ForEach-Object { Join-Path $_.FullName 'log.log' } | Select-Object -First 1
 }
-function GuiSwitches { (Get-CimInstance Win32_PerfRawData_PerfProc_Thread -Filter "Name='qsw/0'" -ErrorAction SilentlyContinue | Select-Object -First 1).ContextSwitchesPersec }
-function ShellProcess { Get-Process qsw -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $inst 'qsw.exe') } | Sort-Object StartTime | Select-Object -First 1 }
+function GuiThreadSample([int]$processId) {
+    Get-CimInstance Win32_PerfRawData_PerfProc_Thread -Filter "IDProcess=$processId" -ErrorAction Stop |
+        Where-Object { $_.Name -match '/0$' } | Select-Object -First 1
+}
+function StopSmokeProcess($process) {
+    if (-not $process) { return }
+    if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction Stop }
+    if (-not $process.WaitForExit(10000)) { throw "Smoke process $($process.Id) did not exit" }
+}
+function StopPackageShells {
+    $exe = Join-Path $inst 'qsw.exe'
+    $deadline = (Get-Date).AddSeconds(15)
+    do {
+        $processes = @(Get-Process qsw -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe })
+        if ($processes.Count -eq 0) { return }
+        foreach ($process in $processes) { StopSmokeProcess $process }
+        Start-Sleep -Milliseconds 250
+    } while ((Get-Date) -lt $deadline)
+    throw 'Smoke package still has live shell processes'
+}
 function StartShell {
     $p = Start-Process -PassThru -FilePath (Join-Path $inst 'qsw.exe') -ArgumentList '-n', '-c', 'shell' -WorkingDirectory $inst
     Start-Sleep 25
@@ -62,7 +80,9 @@ function RunHarness([string]$qml, [hashtable]$envs, [int]$seconds) {
 Get-Process qsw, qs, riceport-setup, PING -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep 2
 robocopy $dev $inst /E /XD config /XF riceport-setup.exe install-manifest.json VERSION /NFL /NDL /NJH /NJS /NP | Out-Null
+if ($LASTEXITCODE -ge 8) { throw "Failed to stage app (robocopy $LASTEXITCODE)" }
 robocopy (Join-Path $dev 'config\ii') $configDir /MIR /XF config.json /NFL /NDL /NJH /NJS /NP | Out-Null
+if ($LASTEXITCODE -ge 8) { throw "Failed to stage configuration (robocopy $LASTEXITCODE)" }
 $rev = Select-String -LiteralPath (Join-Path $inst 'qsw.exe') -Pattern 'revision [0-9a-f]{7}' -List | Select-Object -First 1
 Note 'build' ($(if ($rev) { $rev.Matches[0].Value } else { 'unknown revision' }) + ', ' + [Environment]::OSVersion.VersionString)
 
@@ -81,7 +101,7 @@ if (Test-Path $compile) {
     $failed = if ($clog) { @(Get-Content $clog | Select-String -SimpleMatch 'COMPILE-FAIL' | ForEach-Object { $_.Line }) } else { @() }
     Check 'every QML file compiles' (($null -ne $done) -and $failed.Count -eq 0) $(if ($done) { $done.Line -replace '^.*COMPILE-DONE ', '' } else { 'no result' })
     $failed | Select-Object -First 5 | ForEach-Object { $results.Add('      ' + ($_ -replace '^.*COMPILE-FAIL ', '')) }
-    if (-not $c.HasExited) { Stop-Process -Id $c.Id -Force -ErrorAction SilentlyContinue }
+    StopSmokeProcess $c
     Start-Sleep 1
     Remove-Item -Force $target -ErrorAction SilentlyContinue
     if ($clog) { Remove-Item -Recurse -Force (Split-Path $clog) -ErrorAction SilentlyContinue }
@@ -122,13 +142,17 @@ Check 'no QML/font errors in the log' ($errors.Count -eq 0) "$($errors.Count) li
 $errors | Select-Object -Unique -First 5 | ForEach-Object { $results.Add('      ' + $_.Substring([Math]::Min(24, $_.Length))) }
 
 Start-Sleep 20
-$p = ShellProcess
+$p = $shell
+$p.Refresh()
 $cpu0 = $p.TotalProcessorTime.TotalMilliseconds
-$sw0 = GuiSwitches
+$sw0 = GuiThreadSample $p.Id
+$clock = [Diagnostics.Stopwatch]::StartNew()
 Start-Sleep 30
 $p.Refresh()
 $cpu = [int]($p.TotalProcessorTime.TotalMilliseconds - $cpu0)
-$sw = [Math]::Round(((GuiSwitches) - $sw0) / 30.0, 1)
+$sw1 = GuiThreadSample $p.Id
+$sameThread = $null -ne $sw0 -and $null -ne $sw1 -and $sw0.IDThread -eq $sw1.IDThread -and $sw1.ContextSwitchesPersec -ge $sw0.ContextSwitchesPersec
+$sw = if ($sameThread) { [Math]::Round(([double]$sw1.ContextSwitchesPersec - [double]$sw0.ContextSwitchesPersec) / $clock.Elapsed.TotalSeconds, 1) } else { [double]::PositiveInfinity }
 Note 'idle' "cpu $cpu ms / 30 s, gui thread $sw switches/s, private $([int]($p.PrivateMemorySize64 / 1MB)) MB"
 Check 'idle cpu under 3 s per 30 s' ($cpu -lt 3000) "$cpu ms"
 Check 'idle gui thread under 60 switches/s' ($sw -lt 60) "$sw/s"
@@ -136,7 +160,7 @@ Check 'idle gui thread under 60 switches/s' ($sw -lt 60) "$sw/s"
 $since = Get-Date
 $h = RunHarness (Join-Path $Root 'fonttest.qml') @{ IIW_FONTTEST_FAMILY = 'Bahnschrift'; IIW_FONTTEST_COUNT = '600' } 14
 $hlog = NewestLogOf $since
-Stop-Process -Id $h.Id -Force -ErrorAction SilentlyContinue
+StopSmokeProcess $h
 $fontFails = if ($hlog) { @(Get-Content $hlog | Select-String -SimpleMatch 'Failed to create FreeType').Count } else { -1 }
 Check 'font stress (600 variations of a system font)' ($fontFails -eq 0) "$fontFails failures"
 if ($hlog) { Remove-Item -Recurse -Force (Split-Path $hlog) -ErrorAction SilentlyContinue }
@@ -145,7 +169,7 @@ $fonts = Join-Path $Root 'inherit\fonts'
 New-Item -ItemType Directory -Force $fonts | Out-Null
 Copy-Item -Force (Join-Path $inst 'fonts\SpaceGrotesk-Regular.otf') (Join-Path $fonts 'test.ttf')
 $h = RunHarness (Join-Path $Root 'inherit.qml') @{ IIW_INHERIT_CMD = '["ping","-n","30","127.0.0.1"]' } 7
-Stop-Process -Id $h.Id -Force -ErrorAction SilentlyContinue; Start-Sleep 2
+StopSmokeProcess $h; Start-Sleep 2
 $err = TryRename $fonts
 Check 'children of Riceport do not keep its files open' ($err -eq '') $err
 Get-Process PING -ErrorAction SilentlyContinue | Stop-Process -Force
@@ -154,16 +178,20 @@ $setup = Join-Path $Root 'riceport-setup.exe'
 if (Test-Path $setup) {
     $cmd = ConvertTo-Json -Compress @($setup, '--update', '--no-self-update')
     $h = RunHarness (Join-Path $Root 'inherit.qml') @{ IIW_INHERIT_CMD = $cmd } 9
-    Stop-Process -Id $h.Id -Force -ErrorAction SilentlyContinue; Start-Sleep 2
+    StopSmokeProcess $h; Start-Sleep 2
     $err = TryRename $fonts
     $open = @(Get-Process riceport-setup -ErrorAction SilentlyContinue).Count
     Check 'setup opened for an update holds nothing of Riceport' (($err -eq '') -and ($open -gt 0)) $(if ($open -eq 0) { 'setup not running' } else { $err })
     Get-Process riceport-setup -ErrorAction SilentlyContinue | Stop-Process -Force
 }
 
-$shell = ShellProcess
-if ($shell) { Stop-Process -Id $shell.Id -Force; Start-Sleep 2 }
-$err = TryRename (Join-Path $inst 'fonts')
+StopPackageShells
+$err = ''
+for ($attempt = 0; $attempt -lt 10; $attempt++) {
+    $err = TryRename (Join-Path $inst 'fonts')
+    if (-not $err) { break }
+    Start-Sleep 1
+}
 Check 'install folder is free once Riceport stops' ($err -eq '') $err
 $shell = StartShell
 Check 'shell restarts' (-not $shell.HasExited)
@@ -206,6 +234,7 @@ $log = ShellLog
 $errors = LogErrors $log
 Check 'no errors after the second start' ($errors.Count -eq 0) "$($errors.Count) lines"
 Check 'shell alive at the end' (-not $shell.HasExited)
+StopPackageShells
 Remove-Item -Recurse -Force (Join-Path $Root 'inherit') -ErrorAction SilentlyContinue
 
 $results
