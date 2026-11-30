@@ -733,5 +733,11 @@ jobs:
           cp x64/riceport-*.zip x64/riceport-*.zip.sha256 assets/
           cp arm64/riceport-*-arm64.zip arm64/riceport-*-arm64.zip.sha256 assets/
           ls -l assets
-          gh release create "$GITHUB_REF_NAME" assets/* --repo "$GITHUB_REPOSITORY" \
+          gh release create "$GITHUB_REF_NAME" \
+            "assets/riceport-setup.exe" \
+            "assets/riceport-${version}.zip" \
+            "assets/riceport-${version}.zip.sha256" \
+            "assets/riceport-${version}-arm64.zip" \
+            "assets/riceport-${version}-arm64.zip.sha256" \
+            --repo "$GITHUB_REPOSITORY" \
             --title "Riceport $version" --notes-file RELEASE-1.0.0.md --verify-tag
