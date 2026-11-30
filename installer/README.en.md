@@ -1,253 +1,71 @@
-# Before you install
+# Before you install Riceport
 
-**illogical-impulse** (ii) is end-4's desktop shell for Hyprland on Linux: a bar, sidebars, an
-overview, a launcher, notifications and Material You colors taken from your wallpaper.
-**Riceport** is an unofficial port of it to Windows, running on a Windows build of Quickshell.
-**Riceport supports Windows 11 only.**
+Riceport brings Linux desktop environments to Windows 11 through a native Windows port of Quickshell. It includes end-4's illogical-impulse and pctrade's end4-pC, with window management inspired by Hyprland. Riceport is an independent fork of Illogical Windows (ii-windows), not an official release of any upstream project.
 
-This page lists what this setup changes on your computer and what ii changes while it runs.
-Everything is installed for your Windows user only; no administrator permission is needed,
-except when installing PowerShell 7.
+## Compatibility and security
 
-## What gets installed, and where
+Riceport supports Windows 11. Setup selects a compatible package for your architecture from the published release. Availability of native ARM64 packages depends on the release; check its notes.
 
-- **The program** goes to `%LOCALAPPDATA%\ii-windows` (about 195 MB): Quickshell (`qs.exe`,
-  `qsw.exe`), the Qt libraries, the fonts and icons ii uses, `matugen.exe` (makes the color
-  palette from your wallpaper), `VirtualDesktopAccessor.dll` (two builds: one for Windows 11,
-  one for Windows 10 in `win10`) and the Microsoft Visual C++ runtime DLLs the program needs
-  (`msvcp140*.dll`, `vcruntime140*.dll`), kept in that folder only: nothing is installed in
-  Windows' own folders. Also `songrec.exe` (recognizes music, from SongRec) and `LaTeX.exe` with
-  its `res` folder (draws formulas in the AI chat, from MicroTeX), with their licenses in
-  `licenses`. A copy of this setup is kept
-  there too, plus `install-manifest.json` (the record of everything this setup changed, used to
-  undo it) and `setup.log`.
-- **ii's own files** go to `%LOCALAPPDATA%\quickshell\ii`. They are replaced on every install,
-  update and repair, so don't edit them.
-- **Your settings** live in `%LOCALAPPDATA%\illogical-impulse` (`config.json` and friends). ii
-  creates them as you change things; install and update never touch them.
-- **ii's state and cache** (current colors, to-do list, notification history, logs, crash
-  reports) go to `%LOCALAPPDATA%\quickshell` (`State`, `cache`, `run`), wallpaper thumbnails and
-  the clipboard history's images to `%LOCALAPPDATA%\cache` (`thumbnails`, `quickshell`), and
-  temporary files to `%TEMP%\quickshell`. A default color palette is put in place if there is
-  none yet.
-- **Start menu:** "illogical-impulse" (starts ii) and "illogical-impulse Settings".
-- **Apps & features:** an entry called "illogical-impulse (ii-windows)". *Modify* opens this
-  setup (update, repair, uninstall) and *Uninstall* opens it on the uninstall page.
-- **The download:** the package comes from the latest release of
-  [nunreasonable/ii-windows](https://github.com/nunreasonable/ii-windows) on GitHub and is
-  checked against its published SHA-256 checksum before anything is installed.
+Riceport changes native desktop and window behavior. Its Windows integration includes hooks, a window helper and, where supported, native Desktop Window Manager (DWM) modifications. Setup can request administrator permission to install privileged components under `%ProgramFiles%\Riceport`. Without the helper, some behavior involving elevated windows is unavailable.
 
-Before the first install, the setup also writes down how Windows looks now, so uninstall can put
-it back: your wallpaper (a copy of the picture is kept in `%LOCALAPPDATA%\ii-windows\restore`),
-light or dark mode, the accent color and whether the taskbar hides automatically.
+Release binaries may be unsigned. Windows security software may flag or block them. Do not ignore or disable security protections to install Riceport. Download only from the official releases, review the security information and report unexpected detections. Package SHA-256 verification checks integrity; it does not establish that a binary is safe.
 
-## Setup choices
+## What gets installed
 
-Choose illogical-impulse or end4-pC and a tiling layout. Riceport stores those choices in
-`%LOCALAPPDATA%\Riceport\global.json`.
+The main installation root is `%LOCALAPPDATA%\Riceport`.
 
-## What setup configures
+| Path relative to that root | Contents |
+| --- | --- |
+| `app` | Native shell, Qt libraries, helpers, fonts, tools, setup, install manifest and setup log |
+| `shell` | Deployed QML environments and assets; replaced during update or repair |
+| `rices` | Per-environment settings and presets |
+| `global.json` | Shared settings, including environment and layout selection |
+| `user` | Shared user configuration, including custom keybindings |
+| `state` | Persistent state, including notes, to-dos and generated colors |
+| `cache` and `logs` | Cached data, temporary media and diagnostics |
 
-- Riceport starts after setup and at sign-in through a scheduled task named
-  `Riceport-<account SID>`.
-- Setup adds JetBrainsMono Nerd Font and the Riceport block to the user's PowerShell profiles.
-  Existing profile files are backed up before editing.
-- Setup installs Windows Terminal, Oh My Posh, Starship, eza, PowerShell 7 and FFmpeg when
-  missing. It uses winget and can install App Installer if needed. Installing PowerShell 7
-  for all users can prompt for administrator permission. Uninstall tracks packages installed by setup.
-- Setup uses `RemoteSigned` for Windows PowerShell 5.1 at the `CurrentUser` scope if needed to
-  load the profile. It respects Group Policy and records the previous setting for uninstall.
+Setup creates Start menu and Installed apps entries, and can configure a Riceport scheduled task for sign-in. It records the initial wallpaper, light/dark mode, accent color and taskbar auto-hide setting for restoration during uninstall.
 
-## What ii changes while it runs
+The package includes Quickshell, Qt, matugen, VirtualDesktopAccessor, Microsoft Visual C++ redistributable libraries, SongRec, MicroTeX and fonts. Package contents vary by architecture. License files are included in the package.
 
-- **Keyboard and mouse:** ii registers global shortcuts and installs a low-level keyboard hook
-  and a low-level mouse hook. It takes over many Windows shortcuts: the Windows key pressed
-  alone opens ii's Spotlight search instead of the Start menu (Settings > Services > Search can
-  switch back to ii's original overview), and Win+Tab, Win+V, Win+A, Win+N,
-  Win+1...0, Win+Q (closes the active window) and Win+D (maximizes) do ii things. Win+/ shows
-  them all; you can change them in `%LOCALAPPDATA%\illogical-impulse\keybinds.json`. Holding
-  the Windows key, a left drag moves the window under the pointer and a right drag resizes it
-  (Settings > Interface > Windows tiling can turn this off); that click doesn't reach the app.
-  All of this stops when ii closes. While a window of an app running as administrator has the
-  focus, Windows doesn't let ii see the keyboard: ii's shortcuts don't work there and Win+Q
-  opens Windows' search. Close those windows with Alt+F4.
-- **Taskbar:** by default the Windows taskbar is hidden and shows up when the pointer touches
-  the bottom of the screen. For that, ii turns on the taskbar's auto-hide (if it was off) and
-  leaves it on between sessions, so the screen doesn't jump every time ii starts or closes. It
-  turns it back off when you switch the hover-only taskbar off in ii's settings, and uninstalling
-  puts back what you had.
-- **System tray:** ii's bar shows the icons apps put in the notification area. For that, while ii
-  runs, it puts a hidden window in front of Explorer's tray: apps talk to it, and it passes
-  everything on to Explorer, whose own tray keeps working. When ii closes or crashes, apps talk to
-  Explorer directly again. While ii runs, taskbar tweaking tools that look for the taskbar by its
-  window class may not find it.
-- **Desktop background:** Windows keeps drawing the wallpaper. ii's widgets (clock, weather, CPU/RAM/disk) are
-  placed inside the Windows desktop, above your icons, so you can drag them; the icons take every
-  click outside them. Settings > Background can make ii draw its own wallpaper there instead,
-  behind the icons (*Draw ii's own wallpaper*, with parallax between workspaces), or keep ii's
-  background out of the desktop as a window of its own. Your desktop folder and icons aren't
-  changed.
-- **Wallpaper and colors:** on its first start ii uses your current Windows wallpaper without
-  changing it. When you pick a wallpaper or switch light/dark mode in ii, it sets the same in
-  Windows: the desktop wallpaper and Windows' light/dark mode. The Windows **accent color** ii
-  changes whenever it loads its palette, including every time it starts: it becomes the main
-  color of ii's palette. If you change the wallpaper in Windows' own settings, ii picks it up and
-  takes its colors from it.
-- **Windows Terminal:** ii writes a color scheme matching its theme, plus font, cursor,
-  padding and transparency settings for the PowerShell and Command Prompt profiles, as a Windows Terminal
-  *fragment* in `%LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments\illogical-impulse`. It does
-  not edit Windows Terminal's `settings.json`; it only updates that file's date so open windows
-  reload. Turning off terminal theming in ii's settings removes the fragment.
-- **Clipboard:** ii keeps a history of what you copy (up to 200 items), opened with Win+V instead
-  of Windows' own history. Text stays in memory only and is gone when ii closes; copied images
-  are saved in `%LOCALAPPDATA%\cache\quickshell\clipboard` and deleted when ii closes. What apps
-  mark to be left out of clipboard history (like passwords from password managers) isn't kept.
-- **Screen recording:** ii records with Windows' own screen capture and video encoder (Media
-  Foundation) into your Videos folder, or the save path you set; no extra program is needed. "With
-  sound" records what your speakers play, not the microphone. On Windows 10, Windows draws a
-  yellow border around what is being captured.
-- **Translation:** the translator in ii's left sidebar (off until you turn it on in Settings) and
-  the screen translator send the text to translate to Google's free translation service
-  (translate.googleapis.com). The screen translator first reads the text on screen with Windows'
-  own on-device text recognition.
-- **File search:** the Files mode of the Spotlight search keeps a list of the names of the files
-  and folders in your user folder in memory (not AppData, hidden or system ones), rebuilt at most
-  once a minute while you use it. Nothing is written to disk or sent anywhere.
-- **System information:** the System tab of the cheatsheet (Win+/) reads CPU, GPU, memory and
-  disk details from Windows (and from the NVIDIA driver, if there is one) only while the tab is
-  open. Nothing leaves your PC.
-- **Media visualizer:** while the media controls are open, ii reads what your speakers play (a
-  loopback of the default output) to draw the bars. It stays in memory; nothing is recorded or
-  sent.
-- **Weather** (off until you turn it on in Settings): ii asks wttr.in for the weather of the city
-  you set, or of where wttr.in places your IP address. It doesn't use Windows' location.
-- **Music recognition:** when you turn it on, ii records a few seconds of what your speakers play
-  (or the microphone, if you choose it) and sends an audio fingerprint to Shazam's servers to
-  identify the song, like SongRec does on Linux.
-- **API keys:** if you save an API key in ii's AI panel, it is kept in Windows Credential
-  Manager, in a credential called `illogical-impulse`.
-- **Notifications:** ii reads the notifications Windows shows (through the notification access
-  Windows gives apps) to show them in its own panel. Windows keeps showing its own banners too.
-- **Virtual desktops:** ii's workspaces are Windows virtual desktops. Going to a workspace that
-  doesn't exist yet creates a new desktop.
-- **Tiling** (off until you turn it on in Settings > Interface > Windows tiling): ii arranges the
-  windows of each virtual desktop and monitor like Hyprland's dwindle layout, by moving and
-  resizing them, and its keybinds (Win+Alt+Space floats a window, Win+\ flips a split, Win+; and
-  Win+' change a split's size) work on them. Dialogs, fixed-size windows, windows of apps running
-  as administrator and the apps you list there stay floating. Turning it off puts every window
-  back where it was before.
-- What you change from ii's panels (volume and sound device, power mode, Bluetooth, Wi-Fi) are
-  ordinary Windows settings, changed through Windows' own APIs. **Brightness** is a laptop
-  screen's through Windows; on an external monitor ii changes the monitor's own brightness (over
-  DDC/CI), and it stays that way. Where a monitor doesn't take DDC/CI (it's off in the monitor's
-  menu, or it's a virtual machine's screen), ii dims the screen through its gamma instead, down to
-  about half, and that goes back to normal when ii closes. ii's **night light** is not Windows'
-  one: it adjusts the screen's gamma too, and everything goes back to normal when ii closes.
+## Installation options
 
-## Uninstall
+Choose an environment and window layout. Setup can configure the PowerShell profile, fonts, terminal tools and optional dependencies such as PowerShell 7 or FFmpeg. Existing profiles are backed up before editing. Tools are installed through winget where applicable; setup may obtain App Installer if needed. System-wide installations can require administrator permission.
 
-Uninstall reads `install-manifest.json` and undoes what it lists:
+Setup may set Windows PowerShell's CurrentUser execution policy to RemoteSigned for profile loading, respecting Group Policy and recording the prior value. It checks access to Windows' Documents, Desktop, Pictures and Videos folders.
 
-- closes ii; removes the scheduled task or the "Run" entry, the Start menu shortcuts and the
-  Apps & features entry;
-- takes the marked block out of your PowerShell profiles (a copy of each profile from before is
-  saved in `%TEMP%`, and the uninstall tells you where);
-- puts the PowerShell execution policy back, if this setup changed it;
-- uninstalls with winget the terminal tools this setup installed (an option, on by default;
-  PowerShell 7 and FFmpeg too, each as its own option, if this setup installed them), then
-  removes winget itself (through Windows' `PackageManager`, like `Remove-AppxPackage`) if this
-  setup installed it on Windows 10, and
-  removes the fonts it installed;
-- deletes the Windows Terminal fragment folder, `%LOCALAPPDATA%\ii-windows`, ii's folders in
-  `%LOCALAPPDATA%\quickshell` (`ii`, `State`, `cache`, `run`, but not `State\user`),
-  `%LOCALAPPDATA%\cache\quickshell` and `%TEMP%\quickshell`, plus
-  `%LOCALAPPDATA%\cache\thumbnails` if that folder wasn't there before the install;
-- keeps your settings and presets in `%LOCALAPPDATA%\illogical-impulse` (with the backups from
-  repairs), your notes, to-dos and AI chats in `%LOCALAPPDATA%\quickshell\State\user` and the
-  `illogical-impulse` credential (the API keys), so a later install picks them up. Turn on *Also
-  delete my settings and data* to delete those too; the button then says *Uninstall and delete
-  data*;
-- puts back the wallpaper, light/dark mode, accent color and taskbar auto-hide recorded before
-  the first install, and makes sure the taskbar is visible (an option, on by default).
+Setup downloads the compatible release package from Riceport's GitHub repository and verifies its published SHA-256 checksum. A matching local ZIP can be used instead, including by explicit selection with `--package`. Setup may check for a newer copy of itself before starting an operation; it does not self-update during uninstall.
 
-It can't undo: virtual desktops you or ii created; files you made (screenshots, recordings,
-downloaded wallpapers); changes you made through ii to ordinary Windows settings (volume, sound
-device, Bluetooth pairings, Wi-Fi, power mode) and to external monitors' brightness; a slideshow or Windows spotlight background
-(the picture comes back, the slideshow doesn't). Tools and fonts you already had before
-installing stay installed.
+## What Riceport changes while running
 
-## Repair and update
+- **Window management and input:** global keyboard and mouse shortcuts, tiling, floating windows, window animations, workspace navigation, borders and clipping. Available controls vary with configuration and compatibility. Use the in-app shortcut cheatsheet rather than relying on upstream shortcut lists.
+- **Taskbar and tray:** Riceport integrates with the Windows taskbar and notification area and can change taskbar visibility. Other desktop customization tools may conflict.
+- **Desktop and appearance:** Riceport can render its own wallpaper and desktop widgets, generate colors from your wallpaper, and synchronize Windows appearance settings. Windows desktop files and icons remain yours.
+- **Terminal:** optional theming uses a Windows Terminal fragment under `%LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments\illogical-impulse`. PowerShell profile customization is tracked by setup.
+- **Clipboard, files and notifications:** the shell can retain clipboard history, including large content in its cache; index local file names for search; and display Windows notifications. Use the relevant settings to control these features.
+- **Media and display:** media controls and visualization can read playback information or audio output. Screen recording, screenshots and OCR use Windows capabilities. Changing brightness, audio, Bluetooth, Wi-Fi or power mode can modify normal Windows settings.
 
-**Repair** brings ii back to a basic stock configuration. It moves your settings
-(`%LOCALAPPDATA%\illogical-impulse\*.json`) to a dated backup folder,
-`%LOCALAPPDATA%\illogical-impulse\backups\repair-<date>`, so ii starts with its defaults. Then it
-reinstalls the program files of the installed version (downloading them if needed), resets the
-color palette to the default one, clears Quickshell's QML cache, applies the options you
-installed with again, and restarts ii. How ii starts with Windows stays as it is now, including a
-change you made in ii's Settings.
+Some optional features communicate with external services, including AI chat providers, weather, translation, wallpaper search, music recognition, lyrics and image search. Image search may upload the selected screenshot to an external host. API credentials are stored in Windows Credential Manager. See the project's privacy document before using online features.
 
-**Update** looks for a newer release on GitHub. If there is one, it downloads and checks it,
-replaces the program files and ii's own files, keeps your settings, and restarts ii. It also keeps
-how ii starts with Windows, except that an install that still starts from the "Run" list (what
-versions before the scheduled task did) moves to the scheduled task.
+## Update, repair and uninstall
 
-## Good to know
+Update replaces program and deployed shell files while retaining user settings. Repair reinstalls the selected installed version and can reset settings, retaining backups. Keep important configuration and user-created files backed up.
 
-- This setup and ii's programs are **not signed**. Windows SmartScreen may say "Windows
-  protected your PC"; *More info → Run anyway* starts it. Do that only if you got it from the
-  link below.
-- Riceport supports Windows 11 only. winget (App Installer) is needed for the terminal tools and
-  for FFmpeg.
-- Every time it opens, the setup looks for the latest release on GitHub. If the setup itself is
-  older, it downloads the newer setup from that release, checks it against the SHA-256 GitHub
-  publishes for it, and reopens with it (not when started with `--package`). It only does that
-  on the first page, before anything has started, and never for an uninstall: while the newer
-  setup downloads, the buttons wait, and if that fails it carries on with itself. A package sitting
-  next to the setup that is older than the latest release is skipped for the newer one. Without
-  network it carries on with what it has.
-- The setup's log is `%LOCALAPPDATA%\ii-windows\setup.log`. While it runs, the setup keeps its
-  temporary files (the download, its window's browser data) in `%TEMP%\ii-windows-setup-...`
-  and deletes them a few seconds after it closes.
-- The options page checks that your Documents, Desktop, Pictures and Videos folders can actually
-  be opened, not just that Windows reports a path for them. If one of them was redirected into
-  OneDrive and OneDrive was later removed, Windows keeps the folder pointing there but every
-  access to it fails; the setup shows a warning explaining which folder is affected and how to
-  point it back to its default location.
+Uninstall stops Riceport and removes its installed program files, startup entries and tracked integration. It attempts to restore recorded Windows appearance and profile settings. Settings and persistent user data are kept by default unless you choose the data-deletion option. Setup can remove tracked optional dependencies that it installed; review the uninstall options.
 
-## Source code and licenses
+Some shared files may remain loaded until sign-out. In that case setup can schedule deferred cleanup at the next sign-in. Uninstall cannot undo every action taken through the desktop, including created virtual desktops, exported files, downloaded wallpapers, paired devices or changes to ordinary Windows system settings.
 
-- ii-windows (packaging and this setup):
-  [github.com/nunreasonable/ii-windows](https://github.com/nunreasonable/ii-windows)
-- Quickshell for Windows, branch `windows`:
-  [github.com/nunreasonable/quickshell](https://github.com/nunreasonable/quickshell). Quickshell
-  is licensed under the LGPL-3.0.
-- illogical-impulse for Windows, branch `ii-windows`:
-  [github.com/nunreasonable/dots-hyprland](https://github.com/nunreasonable/dots-hyprland).
-  end-4's dots-hyprland is licensed under the GPL-3.0. The end4-pC style (its settings window and
-  defaults) is ported from pctrade's end4-pC fork of ii
-  ([github.com/pctrade/end4-pC](https://github.com/pctrade/end4-pC)), also GPL-3.0. The NabyScape
-  style recreates the look of BillyNabil's NabyScape
-  ([github.com/BillyNabil/nabyscape](https://github.com/BillyNabil/nabyscape), MIT) in ii's own
-  code; none of its code or images are included. The SekaiPop style recreates the block design of
-  Blapples' SekaiPop ([github.com/Blapples/SekaiPop](https://github.com/Blapples/SekaiPop), GPL-3.0)
-  in ii's own code, with the author's permission, and its themes use SekaiPop's palette colors;
-  none of its code or images are included.
-- Also included, among others: Qt 6 (LGPL-3.0), matugen (GPL-2.0), VirtualDesktopAccessor (MIT),
-  the Microsoft Visual C++ runtime (redistributable files under Microsoft's license terms), the
-  fonts JetBrainsMono Nerd Font, Readex Pro, Space Grotesk, Google Sans Flex, Literata, Atkinson
-  Hyperlegible Next, Bricolage Grotesque, Dela Gothic One, Zen Kaku Gothic New, M PLUS Rounded 1c
-  and Archivo (SIL Open Font License), Material Symbols (Apache-2.0) and Adwaita icons (CC-BY-SA
-  3.0 / LGPL-3.0). Departure Mono
-  ([github.com/rektdeckard/departure-mono](https://github.com/rektdeckard/departure-mono)) and
-  DSEG7/DSEG14 Classic ([github.com/keshikan/DSEG](https://github.com/keshikan/DSEG)) are SIL Open
-  Font License too, from their own projects rather than Google Fonts. Material Symbols, Google
-  Sans Flex, Dela Gothic One, Zen Kaku Gothic New and M PLUS Rounded 1c ship modified: the first
-  two have their unused GRAD axis pinned to its default, and the three CJK fonts are subset to
-  Latin, kana and CJK punctuation; both done with fontTools to make the files smaller.
-- `songrec.exe`: SongRec's recognizer (GPL-3.0-or-later). Its source is SongRec 0.7.5
-  ([github.com/marin-m/SongRec](https://github.com/marin-m/SongRec)) plus the Windows front end
-  in this project's `tools/songrec`.
-- `LaTeX.exe`: MicroTeX (MIT), with tinyxml2 (zlib) and the fonts in `res` under their own
-  licenses (some GPL-3.0), all in `licenses\microtex`.
-- This setup is built with Tauri (MIT / Apache-2.0) and shows text in Rubik (SIL Open Font
-  License).
+The setup log is in `%LOCALAPPDATA%\Riceport\app\setup.log`. The in-app problem report creates a local archive; review it before sharing.
+
+## Source and licenses
+
+- Riceport setup and packaging (GPL-3.0): https://github.com/riceport/riceport
+- Riceport Quickshell (LGPL-3.0): https://github.com/riceport/quickshell
+- Riceport Dots (GPL-3.0): https://github.com/riceport/dots
+- Original Windows port: https://github.com/nunreasonable/ii-windows
+- illogical-impulse: https://github.com/end-4/dots-hyprland
+- end4-pC: https://github.com/pctrade/end4-pC
+
+The release includes third-party notices and license texts. See https://github.com/riceport/riceport/blob/main/THIRD-PARTY.md for the component inventory and https://github.com/riceport/riceport/blob/main/PRIVACY.md for network and data handling.
+
+Official releases: https://github.com/riceport/riceport/releases

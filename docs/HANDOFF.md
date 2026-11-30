@@ -1,3 +1,5 @@
+> **Historical upstream documentation:** This file preserves the original Illogical Windows porting history and attribution. Dates, branches, release instructions, VM configuration, security guidance and project status describe upstream at the time of writing, not current Riceport practice. For current instructions see [HACKING.md](../HACKING.md) and [AGENTS.md](AGENTS.md).
+
 # Handoff: estado em 2026-10-02
 
 Modo atual: **win11-gpu ligada** (o usuário cedeu a RTX em 2026-10-02 às 9h50). Ele usa o desktop da VM ao mesmo tempo: nada de injetar input, e nada de mudar o tema ou o papel de parede do Windows por conta própria.
